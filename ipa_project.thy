@@ -140,3 +140,98 @@ proof -
   also have "\<dots> = (\<lambda> x. \<sigma> x)" by (simp only: Var_sapply_id)
   finally show ?thesis .
 qed
+
+text \<open>(d)\<close>
+definition sdom :: "('f,'v) subst \<Rightarrow> 'v set" where
+  "sdom \<sigma> = {x. \<sigma> x \<noteq> Var x}"
+
+definition svran :: "('f,'v) subst \<Rightarrow> 'v set" where
+  "svran \<sigma> = (\<Union>x \<in> sdom \<sigma>. fv (\<sigma> x))"
+
+lemma sdom_Var[simp]: "sdom Var = {}"
+by (simp add: sdom_def)
+
+lemma svran_Var[simp]: "svran Var = {}"
+by (simp add: svran_def)
+
+lemma sdom_single_non_trivial [simp]:
+  assumes "t \<noteq> Var x"
+  shows "sdom (Var(x:=t)) = {x}"
+proof -
+  have "sdom (Var(x:=t)) = {y. (Var(x:=t)) y \<noteq> Var y}" by (simp only: sdom_def)
+  also have "... = {y. (if y = x then t else Var y) \<noteq> Var y}" by simp
+  finally show ?thesis using assms by simp
+qed
+
+lemma svran_single_non_trivial [simp]:
+  assumes "t \<noteq> Var x"
+  shows "svran (Var(x:=t)) = fv t"
+proof -
+  have "svran (Var(x:=t)) = (\<Union>z \<in> sdom (Var(x:=t)). fv ((Var(x:=t)) z))" by (simp only: svran_def)
+  also have "... = (\<Union>z \<in> {x}. fv ((Var(x:=t)) z))" using assms by simp
+  also have "... = fv ((Var(x:=t)) x)" by simp
+  also have "... = fv t" by simp
+  finally show ?thesis .
+qed
+
+lemma fv_sapply_sdom_svran: "x \<in> fv (\<sigma> \<cdot> t) \<Longrightarrow> x \<in> (fv t - sdom \<sigma>) \<union> svran \<sigma>"
+proof (induction t)
+  case (Var x')
+  then show ?case (*by (cases "x' \<in> sdom \<sigma>") (auto simp: sdom_def svran_def)*)
+  proof (cases "x' \<in> sdom \<sigma>")
+    case True
+    have "x \<in> fv (\<sigma> x')" 
+      using \<open>x \<in> fv (\<sigma> \<cdot> Var x')\<close> by (simp only: sapply.simps)
+    have "x \<in> (\<Union>y \<in> sdom \<sigma>. fv (\<sigma> y))" 
+      using \<open>x' \<in> sdom \<sigma>\<close> \<open>x \<in> fv (\<sigma> x')\<close> by (rule UN_I)
+    then have "x \<in> svran \<sigma>" by (simp only: svran_def)
+    then show ?thesis by (rule UnI2)
+  next
+    case False
+    have "\<sigma> x' = Var x'" 
+      using \<open>x' \<notin> sdom \<sigma>\<close> by (simp add: sdom_def)
+    have "x \<in> fv (Var x')" 
+      using \<open>x \<in> fv (\<sigma> \<cdot> Var x')\<close> \<open>\<sigma> x' = Var x'\<close> by simp
+    have "x = x'" 
+      using \<open>\<sigma> x' = Var x'\<close> \<open>x \<in> fv (Var x')\<close>by simp
+    have "x \<notin> sdom \<sigma>" 
+      using \<open>x = x'\<close> \<open>x' \<notin> sdom \<sigma>\<close> by simp
+    have "x \<in> fv (Var x') - sdom \<sigma>" 
+      using \<open>x \<in> fv (Var x')\<close> \<open>x \<notin> sdom \<sigma>\<close> by (rule DiffI)
+    then show ?thesis by (rule UnI1)
+  qed
+next
+  case (Fun f ts)
+  have "x \<in> (\<Union>s \<in> set ts. fv (\<sigma> \<cdot> s))" 
+    using \<open>x \<in> fv (\<sigma> \<cdot> Fun f ts)\<close> by simp
+  show ?case using \<open>x \<in> (\<Union>s \<in> set ts. fv (\<sigma> \<cdot> s))\<close>
+  proof (rule UN_E)
+    fix s
+    assume "s \<in> set ts"
+    assume "x \<in> fv (\<sigma> \<cdot> s)"
+    have x_in: "x \<in> fv s - sdom \<sigma> \<union> svran \<sigma>"
+      using \<open>s \<in> set ts\<close> \<open>x \<in> fv (\<sigma> \<cdot> s)\<close> by (rule Fun.IH)
+    show ?case
+    proof (rule UnE[OF x_in])
+      assume "x \<in> fv s - sdom \<sigma>"
+      have "x \<in> fv s" 
+        using \<open>x \<in> fv s - sdom \<sigma>\<close> by (rule DiffD1)
+      have "x \<notin> sdom \<sigma>"
+        using \<open>x \<in> fv s - sdom \<sigma>\<close> by (simp add: DiffD2)
+      have "fv s \<subseteq> fv (Fun f ts)" 
+        using \<open>s \<in> set ts\<close> by (simp add: UN_upper)
+      have "x \<in> fv (Fun f ts)" 
+        using \<open>x \<in> fv s\<close> \<open>fv s \<subseteq> fv (Fun f ts)\<close> by (rule set_rev_mp)
+      have "x \<in> fv (Fun f ts) - sdom \<sigma>" 
+        using \<open>x \<in> fv (Fun f ts)\<close> \<open>x \<notin> sdom \<sigma>\<close> by (rule DiffI)
+      then show ?thesis by (rule UnI1)
+    next
+      assume "x \<in> svran \<sigma>"
+      show ?thesis using \<open>x \<in> svran \<sigma>\<close> by (rule UnI2)
+      qed
+  qed
+qed 
+
+lemma sdom_scomp: "sdom (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> sdom \<sigma>\<union> sdom \<tau>"
+ 
+lemma svran_scomp: "svran (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> svran \<sigma>\<union> svran \<tau>"
