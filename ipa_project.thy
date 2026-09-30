@@ -364,21 +364,23 @@ definition is_mgu :: "('f,'v) subst \<Rightarrow> ('f,'v) equations \<Rightarrow
 text \<open>(c)\<close>
 lemma unifies_sapply_eq:
   "unifies \<sigma> (sapply_eq \<tau> eq) \<longleftrightarrow> unifies (\<sigma> \<circ>\<^sub>S \<tau>) eq"
-proof -
+proof(cases eq)
+  case (Pair t1 t2)
+  thm Pair
   have "unifies \<sigma> (sapply_eq \<tau> eq) \<longleftrightarrow> (\<sigma> \<cdot> (fst (sapply_eq \<tau> eq)) =  \<sigma> \<cdot> (snd (sapply_eq \<tau> eq)))" by (simp only: unifies_def)
-  also have "\<dots> \<longleftrightarrow>  (fst (sapply_eq \<sigma> (sapply_eq \<tau> eq)) =  snd (sapply_eq \<sigma> (sapply_eq \<tau> eq)))" sorry
-    thm split_pairs eq_fst_iff
-(*
- by (metis sapply_eq.simps snd_conv prod_eqI fst_conv) (32 ms) 
-metis: Try this: by (metis sapply_eq.simps prod_eqI fst_conv snd_conv) (77 ms) 
-cvc5: Try this: by (metis fst_conv sapply_eq.simps snd_conv surjective_pairing) (109 ms) 
-zipperposition: Try this: by (metis fst_conv prod.collapse sapply_eq.simps snd_conv) (107 ms) 
-verit: Try this: by (metis eq_fst_iff eq_snd_iff sapply_eq.simps) (153 ms) 
-cvc5: Duplicate proof 
-e: Try this: by (metis eq_snd_iff fst_conv sapply_eq.simps) (188 ms) 
-vampire: Try this: by (metis sapply_eq.simps split_pairs) (153 ms) 
-cvc5: Duplicate proof 
-cvc5: Try this: by (metis prod.inject sapply_eq.simps surjective_pairing) (183 ms) 
-spass: Try this: by (metis fst_conv sapply_eq.elims snd_conv) (820 ms) 
-vampire: Duplicate proof 
-*)
+  also have "\<dots> \<longleftrightarrow>  (fst (sapply_eq \<sigma> (sapply_eq \<tau> eq)) =  snd (sapply_eq \<sigma> (sapply_eq \<tau> eq)))"  by (simp add: Pair)
+  also have "\<dots> \<longleftrightarrow> (fst (sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) eq) = snd (sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) eq))" by (simp only: sapply_eq_scomp_distrib) 
+  also have "\<dots> \<longleftrightarrow> (fst ((\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t1, (\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t2) =  snd  ((\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t1, (\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t2))" by (simp only: sapply_eq.simps Pair)
+  also have "\<dots> \<longleftrightarrow> ((\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> (fst eq) = (\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> (snd eq))" by (simp add: Pair)
+  finally show ?thesis by (simp only: unifies_def)
+qed
+
+lemma unifiess_sapply_eqs:
+  "unifiess \<sigma> (sapply_eqs \<tau> eqs) \<longleftrightarrow> unifiess  (\<sigma> \<circ>\<^sub>S \<tau>) eqs"
+proof -
+  have "unifiess \<sigma> (sapply_eqs \<tau> eqs) \<longleftrightarrow> unifiess \<sigma> (map (sapply_eq \<tau>) eqs)" by simp
+  also have "\<dots> \<longleftrightarrow> (\<forall> eq \<in> set (map (sapply_eq \<tau>) eqs). unifies \<sigma> eq)" by (simp only: unifiess_def)
+  also have "\<dots> \<longleftrightarrow>  (\<forall> eq \<in> set eqs. unifies \<sigma> (sapply_eq \<tau> eq))" by simp
+  also have "\<dots> \<longleftrightarrow>  (\<forall> eq \<in> set eqs. unifies (\<sigma> \<circ>\<^sub>S \<tau>) eq)" by (simp only: unifies_sapply_eq)
+  finally show ?thesis by (simp only: unifiess_def)
+qed
