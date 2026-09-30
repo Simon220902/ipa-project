@@ -233,5 +233,59 @@ next
 qed 
 
 lemma sdom_scomp: "sdom (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> sdom \<sigma>\<union> sdom \<tau>"
- 
+proof (rule subsetI)
+  fix x
+  assume "x \<in> sdom (\<sigma> \<circ>\<^sub>S \<tau>)"
+  show "x \<in> sdom \<sigma> \<union> sdom \<tau>"
+  proof (cases "x \<in> sdom \<tau>")
+    case True
+    then show ?thesis by (rule UnI2)
+  next
+    case False
+    have "x \<in> sdom \<sigma>" using \<open>x \<in> sdom (\<sigma> \<circ>\<^sub>S \<tau>)\<close> False by (simp add: sdom_def)
+    then show ?thesis by (rule UnI1)
+  qed
+qed
+
+(* TODO: Go back to this *)
 lemma svran_scomp: "svran (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> svran \<sigma>\<union> svran \<tau>"
+proof (rule subsetI)
+  fix y
+  assume "y \<in> svran (\<sigma> \<circ>\<^sub>S \<tau>)"
+  have "y \<in> (\<Union>x \<in> sdom (\<sigma> \<circ>\<^sub>S \<tau>). fv ((\<sigma> \<circ>\<^sub>S \<tau>) x))" 
+    using \<open>y \<in> svran (\<sigma> \<circ>\<^sub>S \<tau>)\<close> by (simp add: svran_def)
+  then show "y \<in> svran \<sigma>\<union> svran \<tau>"
+  proof (rule UN_E)
+    fix x
+    assume x_dom: "x \<in> sdom (\<sigma> \<circ>\<^sub>S \<tau>)"
+    assume "y \<in> fv ((\<sigma> \<circ>\<^sub>S \<tau>) x)"
+    have "y \<in> fv (\<sigma> \<cdot> (\<tau> x))" using \<open>y \<in> fv ((\<sigma> \<circ>\<^sub>S \<tau>) x)\<close> by simp
+    have "y \<in> (fv (\<tau> x) - sdom \<sigma>) \<union> svran \<sigma>" using \<open>y \<in> fv (\<sigma> \<cdot> (\<tau> x))\<close> by (simp only: fv_sapply_sdom_svran)
+    then show ?thesis
+    proof (rule UnE)
+      assume "y \<in> svran \<sigma>"
+      then show ?thesis by (rule UnI1)
+    next
+      assume y_rest: "y \<in> fv (\<tau> x) - sdom \<sigma>"
+      from y_rest have y_fv: "y \<in> fv (\<tau> x)" by (rule DiffD1)
+      from y_rest have y_nd: "y \<notin> sdom \<sigma>" by simp
+      show ?thesis
+      proof (cases "x \<in> sdom \<tau>")
+        case True
+        from True y_fv have "y \<in> (\<Union>z \<in> sdom \<tau>. fv (\<tau> z))" by (rule UN_I)
+        then have "y \<in> svran \<tau>" by (simp only: svran_def)
+        then show ?thesis by (rule UnI2)
+      next
+        case False
+        from False have \<tau>x: "\<tau> x = Var x" by (simp add: sdom_def)
+        from y_fv have "y = x" by (simp only: \<tau>x fv.simps singleton_iff)
+        with y_nd have x_nd: "x \<notin> sdom \<sigma>" by simp
+        have comp_x: "(\<sigma> \<circ>\<^sub>S \<tau>) x = \<sigma> x" using \<tau>x by simp
+        from x_dom have "(\<sigma> \<circ>\<^sub>S \<tau>) x \<noteq> Var x" by (simp add: sdom_def)
+        with comp_x have "\<sigma> x \<noteq> Var x" by simp
+        then have x_d: "x \<in> sdom \<sigma>" by (simp add: sdom_def)
+        from x_nd x_d show ?thesis by (rule notE)
+      qed
+    qed
+  qed
+qed
