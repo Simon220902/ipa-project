@@ -247,7 +247,7 @@ proof (rule subsetI)
   qed
 qed
 
-(* TODO: Go back to this *)
+(* TODO: Go back to this (simon note: maybe try nested cases about svran on either... this should also be able to give contradiction, though maybe in an easier format to extract a helper lemma)*)
 lemma svran_scomp: "svran (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> svran \<sigma>\<union> svran \<tau>"
 proof (rule subsetI)
   fix y
@@ -289,3 +289,96 @@ proof (rule subsetI)
     qed
   qed
 qed
+
+text \<open>Assignment 2\<close>
+type_synonym ('f, 'v) "equation" = "('f, 'v) term \<times> ('f, 'v) term"
+
+type_synonym ('f, 'v) "equations" = "('f, 'v) equation list"
+
+fun fv_eq :: "('f,'v) equation \<Rightarrow> 'v set" where
+  "fv_eq (t1, t2) = fv t1 \<union> fv t2"
+fun fv_eqs :: "('f,'v) equations \<Rightarrow> 'v set" where
+  "fv_eqs es = (\<Union>e \<in> (list.set es). fv_eq e)"
+
+(*  "fv_eqs [] = {}"
+| "fv_eqs (e#es) = (fv_eq e) \<union> (fv_eqs es)"*)
+
+fun sapply_eq :: "('f,'v) subst \<Rightarrow> ('f,'v) equation \<Rightarrow> ('f,'v) equation" where
+  "sapply_eq \<sigma> (t1, t2) = (\<sigma> \<cdot> t1, \<sigma> \<cdot> t2)"
+fun sapply_eqs :: "('f,'v) subst \<Rightarrow> ('f,'v) equations \<Rightarrow> ('f,'v) equations" where
+  "sapply_eqs \<sigma> es = map (sapply_eq \<sigma>) es"
+
+text \<open>(a)\<close>
+lemma fv_eq_sapply: "fv_eq (sapply_eq \<sigma> e) = (\<Union>x \<in> fv_eq e. fv (\<sigma> x))"
+proof -
+  obtain t1 t2 where "e = (t1, t2)" by (rule prod.exhaust)
+  then have "fv_eq (sapply_eq \<sigma> (t1, t2)) = fv (\<sigma> \<cdot> t1) \<union>  fv (\<sigma> \<cdot> t2)" by simp
+  also have "... = (\<Union>x \<in> fv t1. fv (\<sigma> x)) \<union> (\<Union>x \<in> fv t2. fv (\<sigma> x))" by (simp add: fv_sapply)
+  also have "... =  (\<Union>x \<in> fv t1 \<union> fv t2. fv (\<sigma> x))" by simp
+  finally show ?thesis by (simp only: \<open>e = (t1, t2)\<close> fv_eq.simps)
+qed
+
+lemma fv_eqs_sapply: "fv_eqs (sapply_eqs \<sigma> es) = (\<Union>x \<in> fv_eqs es. fv (\<sigma> x))"
+proof -
+  have "fv_eqs (sapply_eqs \<sigma> es) = (\<Union>e \<in> (list.set (map (sapply_eq \<sigma>) es)). fv_eq e)" by simp
+  also have "... = (\<Union>e \<in> (list.set es). fv_eq (sapply_eq \<sigma> e))" by simp
+  also have "... = (\<Union>e \<in> (list.set es).(\<Union>x \<in> fv_eq e. fv (\<sigma> x)))" by (simp add: fv_eq_sapply)
+  finally show ?thesis by simp
+qed
+
+lemma sapply_eq_scomp_distrib: "sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) e = sapply_eq \<sigma> (sapply_eq \<tau> e)"
+proof(cases e)
+  case (Pair t1 t2)
+  thm Pair
+  have "sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) e = ((\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t1,  (\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t2)" by (simp add: Pair)
+  also have "\<dots> = (\<sigma> \<cdot> (\<tau> \<cdot> t1),  \<sigma> \<cdot> (\<tau> \<cdot> t2))"  by (simp only: sapply_scomp_distrib)
+  also have "\<dots> = sapply_eq \<sigma> (\<tau> \<cdot> t1, \<tau> \<cdot> t2)" by simp
+  also have "\<dots> = sapply_eq \<sigma> (sapply_eq \<tau> (t1, t2))" by simp
+  finally show ?thesis by (simp only: Pair)
+qed
+
+lemma sapply_eqs_scomp_distrib: "sapply_eqs (\<sigma> \<circ>\<^sub>S \<tau>) es = sapply_eqs \<sigma> (sapply_eqs \<tau> es)"
+proof -
+  have map_eq: "map (\<lambda> e. sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) e) es = map (\<lambda> e. sapply_eq \<sigma> (sapply_eq \<tau> e)) es"
+  proof(rule list.map_cong0)
+    fix x
+    assume "x \<in> set es"
+    show "sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) x = sapply_eq \<sigma> (sapply_eq \<tau> x)" by (simp only: sapply_eq_scomp_distrib)
+  qed
+  have "sapply_eqs (\<sigma> \<circ>\<^sub>S \<tau>) es = map (\<lambda> e. sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) e) es" by simp
+  also have "\<dots> = map (\<lambda> e. sapply_eq \<sigma> (sapply_eq \<tau> e)) es" by (simp only: map_eq)
+  also have "\<dots> = map (sapply_eq \<sigma>) (map (sapply_eq \<tau>) es)" by simp
+  finally show ?thesis by simp
+qed
+
+text \<open>(b)\<close>
+definition unifies :: "('f,'v) subst \<Rightarrow> ('f,'v) equation \<Rightarrow> bool" where
+  "unifies \<sigma> e \<longleftrightarrow> \<sigma> \<cdot> (fst e) = \<sigma> \<cdot> (snd e)"
+
+definition unifiess :: "('f,'v) subst \<Rightarrow> ('f,'v) equations \<Rightarrow> bool" where
+  "unifiess \<sigma> es \<longleftrightarrow> (\<forall> e \<in> set es. unifies \<sigma> e)"
+
+definition is_mgu :: "('f,'v) subst \<Rightarrow> ('f,'v) equations \<Rightarrow> bool" where
+  "is_mgu \<sigma> es \<longleftrightarrow> unifiess \<sigma> es \<and> (\<forall> \<tau>. unifiess \<tau> es \<longrightarrow> (\<exists> \<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>))"
+
+text \<open>(c)\<close>
+lemma unifies_sapply_eq:
+  "unifies \<sigma> (sapply_eq \<tau> eq) \<longleftrightarrow> unifies (\<sigma> \<circ>\<^sub>S \<tau>) eq"
+proof -
+  have "unifies \<sigma> (sapply_eq \<tau> eq) \<longleftrightarrow> (\<sigma> \<cdot> (fst (sapply_eq \<tau> eq)) =  \<sigma> \<cdot> (snd (sapply_eq \<tau> eq)))" by (simp only: unifies_def)
+  also have "\<dots> \<longleftrightarrow>  (fst (sapply_eq \<sigma> (sapply_eq \<tau> eq)) =  snd (sapply_eq \<sigma> (sapply_eq \<tau> eq)))" sorry
+    thm split_pairs eq_fst_iff
+(*
+ by (metis sapply_eq.simps snd_conv prod_eqI fst_conv) (32 ms) 
+metis: Try this: by (metis sapply_eq.simps prod_eqI fst_conv snd_conv) (77 ms) 
+cvc5: Try this: by (metis fst_conv sapply_eq.simps snd_conv surjective_pairing) (109 ms) 
+zipperposition: Try this: by (metis fst_conv prod.collapse sapply_eq.simps snd_conv) (107 ms) 
+verit: Try this: by (metis eq_fst_iff eq_snd_iff sapply_eq.simps) (153 ms) 
+cvc5: Duplicate proof 
+e: Try this: by (metis eq_snd_iff fst_conv sapply_eq.simps) (188 ms) 
+vampire: Try this: by (metis sapply_eq.simps split_pairs) (153 ms) 
+cvc5: Duplicate proof 
+cvc5: Try this: by (metis prod.inject sapply_eq.simps surjective_pairing) (183 ms) 
+spass: Try this: by (metis fst_conv sapply_eq.elims snd_conv) (820 ms) 
+vampire: Duplicate proof 
+*)
