@@ -384,3 +384,26 @@ proof -
   also have "\<dots> \<longleftrightarrow>  (\<forall> eq \<in> set eqs. unifies (\<sigma> \<circ>\<^sub>S \<tau>) eq)" by (simp only: unifies_sapply_eq)
   finally show ?thesis by (simp only: unifiess_def)
 qed
+
+text \<open>Assignment 3\<close>
+
+text \<open>(a)\<close>
+
+function (sequential) unify :: "('f,'v) equations \<Rightarrow> ('f,'v) subst option" where
+  "unify [] = Some Var"
+| "unify ((Var x,t) # U') =
+     (if (x \<notin> fv t)
+      then case unify (sapply_eqs (Var(x := t)) U') of
+             None \<Rightarrow> Some (Var(x := t))
+           | Some \<sigma> \<Rightarrow> Some (\<sigma> \<circ>\<^sub>S Var(x := t))
+      else if (Var x = t)
+      then unify U'
+      else None)"
+| "unify ((u, Var x) # U') = unify (U' @ [(Var x,u)])"
+| "unify ((Fun f1 ts1, Fun f2 ts2)#U') =
+     (if ((f1 = f2) \<and> ((length ts1) = (length ts2)))
+      then unify (U' @ (zip ts1 ts2))
+      else None)"
+
+
+
