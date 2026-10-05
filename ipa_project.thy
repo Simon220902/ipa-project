@@ -399,11 +399,83 @@ function (sequential) unify :: "('f,'v) equations \<Rightarrow> ('f,'v) subst op
       else if (Var x = t)
       then unify U'
       else None)"
-| "unify ((u, Var x) # U') = unify (U' @ [(Var x,u)])"
+| "unify ((Fun f ts, Var x) # U') = unify (U' @ [(Var x, Fun f ts)])"
 | "unify ((Fun f1 ts1, Fun f2 ts2)#U') =
      (if ((f1 = f2) \<and> ((length ts1) = (length ts2)))
       then unify (U' @ (zip ts1 ts2))
       else None)"
+  by pat_completeness auto
+
+(* Number of variables in U *)
+definition \<chi>\<^sub>1 :: "('f,'v) equations \<Rightarrow> nat" where
+  "\<chi>\<^sub>1 U = card (fv_eqs U)"
+
+fun size_term :: "('f, 'v) term \<Rightarrow> nat" where
+  "size_term (Var _) = 1"
+| "size_term (Fun _ ts) = 1 + sum_list (map size_term ts)"
+
+fun size_eq :: "('f, 'v) equation \<Rightarrow> nat" where
+  "size_eq eq = size_term (fst eq) + size_term (snd eq)"
+
+fun size_eqs :: "('f, 'v) equations \<Rightarrow> nat" where
+  "size_eqs eqs = sum_list (map size_eq eqs)"
+
+(* Size of LHS of equations *)
+definition \<chi>\<^sub>2 :: "('f,'v) equations \<Rightarrow> nat" where
+  "\<chi>\<^sub>2 U = size_eqs U"
+
+(* Number of equations *)
+definition \<chi>\<^sub>3 :: "('f,'v) equations \<Rightarrow> nat" where
+  "\<chi>\<^sub>3 U = length U"
+
+(* Finiteness of free varaibles *)
+lemma fv_finite[simp]: "finite (fv t)"
+  by (induction t) simp_all
+
+lemma fv_eq_finite[simp]: "finite (fv_eq eq)"
+proof(cases eq)
+  case (Pair t1 t2)
+  then show ?thesis by simp
+qed
+
+lemma fv_eqs_finite[simp]: "finite (fv_eqs eqs)"
+  by simp
+
+termination unify
+proof(relation "measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]")
+  show "wf (measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3])" by simp
+next
+  (* Unify: \<chi>\<^sub>1: < *)
+(*
+ 1. \<And>x t U'.
+       x \<notin> fv t \<Longrightarrow>
+       (sapply_eqs (Var(x := t)) U', (Var x, t) # U')
+       \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]
+*)
+  fix x t U'
+  assume "x \<notin> fv t"  
+  thm card_mono psubset_card_mono
+  have everything': "card (fv_eqs (sapply_eqs (Var(x := t)) U')) \<le> card (((fv_eqs U') \<union> (fv t)) - {x})"
+    by sorry
+  have everything'': "card (fv_eqs ((Var x, t) # U')) = card ((fv_eqs U') \<union> (fv t) \<union> {x})"
+    by sorry
+  have eveything''': "((fv_eqs U') \<union> (fv t)) - {x} \<subset> (fv_eqs U') \<union> (fv t) \<union> {x}"
+    by auto
+  have everything'''': "card (((fv_eqs U') \<union> (fv t)) - {x}) < card ((fv_eqs U') \<union> (fv t) \<union> {x})"
+    using eveything''' by (simp add: psubset_card_mono)
+  have everything: "card (fv_eqs (sapply_eqs (Var(x := t)) U')) < card (fv_eqs ((Var x, t) # U'))"
+    using everything'''' by (simp add: everything' everything'')
+  from everything show "(sapply_eqs (Var(x := t)) U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]"
+    by sorry
+next
+  (* Simp: \<chi>\<^sub>1: \<le>, \<chi>\<^sub>2: =, \<chi>\<^sub>3: < *)
+next
+  (* Swap: \<chi>\<^sub>1: =, \<chi>\<^sub>2: < *)
+next
+  (* Fun: \<chi>\<^sub>1: =, \<chi>\<^sub>2: < *)
+
+
+  
 
 
 
