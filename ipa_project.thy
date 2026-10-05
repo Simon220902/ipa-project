@@ -451,22 +451,29 @@ next
        x \<notin> fv t \<Longrightarrow>
        (sapply_eqs (Var(x := t)) U', (Var x, t) # U')
        \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]
+\<chi>\<^sub>1 a < \<chi>\<^sub>1 b \<or> ...
 *)
   fix x t U'
   assume "x \<notin> fv t"  
-  thm card_mono psubset_card_mono
+  thm card_mono psubset_card_mono fv_eqs_sapply
+  have everything''''': "fv_eqs (sapply_eqs (Var(x := t)) U') \<subseteq> ((fv_eqs U') \<union> (fv t)) - {x}"
+  proof(rule subsetI)
+    fix y
+    assume "y \<in> fv_eqs (sapply_eqs (Var(x := t)) U')"
+    show " y \<in> fv_eqs U' \<union> fv t - {x}" by sorry
+  qed
   have everything': "card (fv_eqs (sapply_eqs (Var(x := t)) U')) \<le> card (((fv_eqs U') \<union> (fv t)) - {x})"
-    by sorry
+    using everything''''' by (simp add: card_mono)
   have everything'': "card (fv_eqs ((Var x, t) # U')) = card ((fv_eqs U') \<union> (fv t) \<union> {x})"
-    by sorry
+    by(simp add: Un_commute)
   have eveything''': "((fv_eqs U') \<union> (fv t)) - {x} \<subset> (fv_eqs U') \<union> (fv t) \<union> {x}"
     by auto
   have everything'''': "card (((fv_eqs U') \<union> (fv t)) - {x}) < card ((fv_eqs U') \<union> (fv t) \<union> {x})"
     using eveything''' by (simp add: psubset_card_mono)
   have everything: "card (fv_eqs (sapply_eqs (Var(x := t)) U')) < card (fv_eqs ((Var x, t) # U'))"
-    using everything'''' by (simp add: everything' everything'')
-  from everything show "(sapply_eqs (Var(x := t)) U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]"
-    by sorry
+    using everything'' everything' everything'''' by simp
+  from everything show "(sapply_eqs (Var(x := t)) U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]" 
+    by (simp add: \<chi>\<^sub>1_def)
 next
   (* Simp: \<chi>\<^sub>1: \<le>, \<chi>\<^sub>2: =, \<chi>\<^sub>3: < *)
 next
