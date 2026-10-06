@@ -411,18 +411,12 @@ definition \<chi>\<^sub>1 :: "('f,'v) equations \<Rightarrow> nat" where
   "\<chi>\<^sub>1 U = card (fv_eqs U)"
 
 fun size_term :: "('f, 'v) term \<Rightarrow> nat" where
-  "size_term (Var _) = 1"
+  "size_term (Var _) = 0" (* We got this from Exercises 3 *)
 | "size_term (Fun _ ts) = 1 + sum_list (map size_term ts)"
-
-fun size_eq :: "('f, 'v) equation \<Rightarrow> nat" where
-  "size_eq eq = size_term (fst eq) + size_term (snd eq)"
-
-fun size_eqs :: "('f, 'v) equations \<Rightarrow> nat" where
-  "size_eqs eqs = sum_list (map size_eq eqs)"
 
 (* Size of LHS of equations *)
 definition \<chi>\<^sub>2 :: "('f,'v) equations \<Rightarrow> nat" where
-  "\<chi>\<^sub>2 U = size_eqs U"
+  "\<chi>\<^sub>2 U = sum_list (map size_term (map fst U))"
 
 (* Number of equations *)
 definition \<chi>\<^sub>3 :: "('f,'v) equations \<Rightarrow> nat" where
@@ -441,48 +435,104 @@ qed
 lemma fv_eqs_finite[simp]: "finite (fv_eqs eqs)"
   by simp
 
+lemma fv_zip_equal_length: "length ts = length ts' \<Longrightarrow> \<Union>(fv_eq ` set (zip ts ts')) = \<Union>(fv ` set ts) \<union>  \<Union>(fv ` set ts')"
+proof(induction ts ts' rule: list_induct2)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons x xs y ys)
+  have "\<Union> (fv_eq ` set (zip (x # xs) (y # ys))) = fv x \<union> fv y \<union> \<Union> (fv_eq ` set (zip xs ys))"
+    by simp
+  also have "\<dots> = fv x \<union> fv y \<union> (\<Union> (fv ` set xs) \<union> \<Union> (fv ` set ys))"
+    by (simp only: Cons.IH)
+  also have "\<dots> = \<Union> (fv ` set (x # xs)) \<union> \<Union> (fv ` set (y # ys))"
+    by auto
+  finally show ?case .
+qed
+
 termination unify
 proof(relation "measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]")
   show "wf (measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3])" by simp
 next
   (* Unify: \<chi>\<^sub>1: < *)
-(*
- 1. \<And>x t U'.
-       x \<notin> fv t \<Longrightarrow>
-       (sapply_eqs (Var(x := t)) U', (Var x, t) # U')
-       \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]
-\<chi>\<^sub>1 a < \<chi>\<^sub>1 b \<or> ...
-*)
   fix x t U'
-  assume "x \<notin> fv t"  
-  thm card_mono psubset_card_mono fv_eqs_sapply
-  have everything''''': "fv_eqs (sapply_eqs (Var(x := t)) U') \<subseteq> ((fv_eqs U') \<union> (fv t)) - {x}"
-  proof(rule subsetI)
-    fix y
-    assume "y \<in> fv_eqs (sapply_eqs (Var(x := t)) U')"
-    show " y \<in> fv_eqs U' \<union> fv t - {x}" by sorry
+  assume "x \<notin> fv t"
+  have "t \<noteq> Var x" using \<open>x \<notin> fv t\<close> by auto
+  have subset: "fv_eqs (sapply_eqs (Var(x := t)) U') \<subset> fv_eqs ((Var x, t) # U')"
+  proof -
+    have "(fv_eqs (sapply_eqs (Var(x := t)) U')) = (\<Union> y \<in> fv_eqs U'. fv ((Var(x := t)) y))"
+      by (simp only: fv_eqs_sapply)
+    also have "\<dots> \<subseteq>  (\<Union> y \<in> fv_eqs U'. ({y} - sdom (Var(x := t))) \<union> svran (Var(x := t)))"
+    proof (rule UN_mono)
+      fix y
+      show "fv_eqs U' \<subseteq> fv_eqs U'" by simp
+      show "fv ((Var(x := t)) y) \<subseteq> ({y} - sdom (Var(x := t))) \<union> svran (Var(x := t))"
+        using fv_sapply_sdom_svran[of _ "Var(x := t)" "Var y"] by (simp add: subset_iff)
+    qed
+    also have "\<dots> = (\<Union> y \<in> fv_eqs U'. ({y} - {x}) \<union> fv t)"
+      using  \<open>t \<noteq> Var x\<close> by simp (*add: sdom_single_non_trivial[OF \<open>t \<noteq> Var x\<close>] svran_single_non_trivial[OF \<open>t \<noteq> Var x\<close>])*)
+    also have "\<dots> \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
+      by auto
+    also have "\<dots> \<subset> fv_eqs ((Var x, t) # U')"
+      using \<open>x \<notin> fv t\<close> by auto
+    finally show ?thesis .
   qed
-  have everything': "card (fv_eqs (sapply_eqs (Var(x := t)) U')) \<le> card (((fv_eqs U') \<union> (fv t)) - {x})"
-    using everything''''' by (simp add: card_mono)
-  have everything'': "card (fv_eqs ((Var x, t) # U')) = card ((fv_eqs U') \<union> (fv t) \<union> {x})"
-    by(simp add: Un_commute)
-  have eveything''': "((fv_eqs U') \<union> (fv t)) - {x} \<subset> (fv_eqs U') \<union> (fv t) \<union> {x}"
-    by auto
-  have everything'''': "card (((fv_eqs U') \<union> (fv t)) - {x}) < card ((fv_eqs U') \<union> (fv t) \<union> {x})"
-    using eveything''' by (simp add: psubset_card_mono)
-  have everything: "card (fv_eqs (sapply_eqs (Var(x := t)) U')) < card (fv_eqs ((Var x, t) # U'))"
-    using everything'' everything' everything'''' by simp
-  from everything show "(sapply_eqs (Var(x := t)) U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]" 
+  then have "card (fv_eqs (sapply_eqs (Var(x := t)) U')) < card (fv_eqs ((Var x, t) # U'))"
+    by (simp add: psubset_card_mono)
+  then show "(sapply_eqs (Var(x := t)) U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]" 
     by (simp add: \<chi>\<^sub>1_def)
 next
   (* Simp: \<chi>\<^sub>1: \<le>, \<chi>\<^sub>2: =, \<chi>\<^sub>3: < *)
+  fix x t U'
+  assume "\<not> x \<notin> fv t" "Var x = t"
+  show "(U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]"
+  proof(rule measures_lesseq)
+    show "\<chi>\<^sub>1 U' \<le> \<chi>\<^sub>1 ((Var x, t) # U')"
+      by (auto intro: card_mono simp: \<chi>\<^sub>1_def)
+    show "(U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>2, \<chi>\<^sub>3]"
+    proof -
+      have \<chi>\<^sub>1Eq: "\<chi>\<^sub>2 U' = \<chi>\<^sub>2 ((Var x, t) # U')" by (simp add: \<chi>\<^sub>2_def)
+      have \<chi>\<^sub>2Leq: "(U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>3]"
+        by (rule measures_less) (simp add: \<chi>\<^sub>3_def)
+      then show ?thesis
+        using disjI2[OF conjI[OF \<chi>\<^sub>1Eq \<chi>\<^sub>2Leq]] by simp
+    qed
+  qed
 next
   (* Swap: \<chi>\<^sub>1: =, \<chi>\<^sub>2: < *)
+  fix f ts x U'
+  show "(U' @ [(Var x, Fun f ts)],(Fun f ts,Var x)#U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2,\<chi>\<^sub>3]"
+  proof -
+    have \<chi>\<^sub>1Eq: "\<chi>\<^sub>1 (U' @ [(Var x, Fun f ts)]) = \<chi>\<^sub>1 ((Fun f ts,Var x)#U')"
+      by (auto simp: \<chi>\<^sub>1_def)
+    have  \<chi>\<^sub>2Lth:  "(U' @ [(Var x, Fun f ts)],(Fun f ts,Var x)#U') \<in> measures [\<chi>\<^sub>2, \<chi>\<^sub>3]"
+      by (rule measures_less) (auto simp: \<chi>\<^sub>2_def)
+    show ?thesis
+      using disjI2[OF conjI[OF \<chi>\<^sub>1Eq \<chi>\<^sub>2Lth]] by simp
+  qed
 next
   (* Fun: \<chi>\<^sub>1: =, \<chi>\<^sub>2: < *)
+  fix f1 f2 :: 'f and ts1 ts2 :: "('f, 'v) term list" and U' :: "('f, 'v) equations"
+  assume "f1 = f2 \<and> length ts1 = length ts2"
+  then have equal_length: "length ts1 = length ts2" by auto
 
-
-  
-
-
-
+  show "(U' @ zip ts1 ts2, (Fun f1 ts1, Fun f2 ts2) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]"
+  proof -
+    have \<chi>\<^sub>1Eq: "\<chi>\<^sub>1 (U' @ zip ts1 ts2) = \<chi>\<^sub>1 ((Fun f1 ts1, Fun f2 ts2) # U')"
+      by (simp add: \<chi>\<^sub>1_def fv_zip_equal_length[OF \<open>length ts1 = length ts2\<close>] Un_commute)
+    
+    have \<chi>\<^sub>2Lth:  "(U' @ zip ts1 ts2, (Fun f1 ts1, Fun f2 ts2) # U') \<in> measures [\<chi>\<^sub>2, \<chi>\<^sub>3]"
+    proof(rule measures_less)
+      thm \<chi>\<^sub>2_def map_fst_zip
+      have "\<chi>\<^sub>2 (U' @ zip ts1 ts2) = \<chi>\<^sub>2 U' + sum_list (map size_term (map fst (zip ts1 ts2)))"
+        by (simp add: \<chi>\<^sub>2_def)
+      also have "\<dots> =  \<chi>\<^sub>2 U' + sum_list (map size_term ts1)"
+        by (simp add: map_fst_zip[OF equal_length])
+      moreover have "\<chi>\<^sub>2 ((Fun f1 ts1, Fun f2 ts2) # U') =  \<chi>\<^sub>2 U' + 1 + sum_list (map size_term ts1)"
+        by (simp add: \<chi>\<^sub>2_def)
+      ultimately show "\<chi>\<^sub>2 (U' @ zip ts1 ts2) < \<chi>\<^sub>2 ((Fun f1 ts1, Fun f2 ts2) # U')" by simp
+    qed
+    show ?thesis
+      using disjI2[OF conjI[OF \<chi>\<^sub>1Eq \<chi>\<^sub>2Lth]] by simp
+  qed
+qed
