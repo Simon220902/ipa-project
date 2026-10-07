@@ -434,7 +434,6 @@ qed
 lemma fv_eqs_finite[simp]: "finite (fv_eqs eqs)"
   by simp
 
-thm list_induct2
 lemma fv_zip_equal_length: "length ts = length ts' \<Longrightarrow> \<Union>(fv_eq ` set (zip ts ts')) = \<Union>(fv ` set ts) \<union>  \<Union>(fv ` set ts')"
 proof(induction ts ts' rule: list_induct2)
   case Nil
@@ -566,10 +565,28 @@ lemma unifiess_eq_comm: "unifiess \<sigma> ((t1, t2)#U') = unifiess \<sigma> ((t
 lemma unifiess_app_eq_cons: "unifiess \<sigma> (U' @ [(t1, t2)]) = unifiess \<sigma> ((t1, t2) # U')"
   by (simp add: unifiess_def)
 
+lemma unifies_Fun_zip: "length ts1 = length ts2 \<Longrightarrow> f1 = f2 \<Longrightarrow> unifies \<sigma> (Fun f1 ts1, Fun f2 ts2) = unifiess \<sigma> (zip ts1 ts2)"
+proof -
+  assume "length ts1 = length ts2" and "f1 = f2"
+  have "unifies \<sigma> (Fun f1 ts1, Fun f2 ts2) = ((map (sapply \<sigma>) ts1) = (map (sapply \<sigma>) ts2))"
+    by (simp add: \<open>f1 = f2\<close> unifies_def)
+  also have "\<dots> = (\<forall>(a, b) \<in> set (zip (map (sapply \<sigma>) ts1) (map (sapply \<sigma>) ts2)). a = b)"
+    using \<open>length ts1 = length ts2\<close> by (simp add: list_eq_iff_zip_eq)
+  also have "\<dots> = (\<forall>(a, b) \<in> set (zip ts1 ts2). \<sigma> \<cdot> a = \<sigma> \<cdot> b)"
+    by (auto simp: zip_map_map)
+  also have "\<dots> = unifiess \<sigma> (zip ts1 ts2)"
+    by (auto simp: unifiess_def unifies_def)
+  finally show ?thesis .
+qed
+
+
+thm list_induct2 unifies_def unifiess_def
 
 
 term is_mgu
 thm is_mgu_def unifiess_def unify.induct
+thm unifiess_def unifies_def
+
 lemma i: "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<sigma> eqs"
 proof(induction eqs arbitrary: \<sigma> rule: unify.induct)
   case 1
@@ -624,12 +641,17 @@ next
     thm unify.simps
   proof (cases "f1 = f2 \<and> length ts1 = length ts2")
     case True
-    thm 4(1)[OF True]
-    have "unify (U' @ zip ts1 ts2) = Some \<sigma>" using True 4(2) by simp
-    then have "unifiess \<sigma> (U' @ zip ts1 ts2)" using True by (auto intro: 4(1))
-    then have "unifiess \<sigma> (U' @ [(Fun f1 ts1, Fun f2 ts2)])"
-    
-    then show ?thesis sorry
+    then have "f1 = f2" and "length ts1 = length ts2" by simp_all
+    have "unify (U' @ zip ts1 ts2) = Some \<sigma>"
+      using True 4(2) by simp
+    then have "unifiess \<sigma> (U' @ zip ts1 ts2)"
+      using True by (auto intro: 4(1))
+    then have "unifiess \<sigma> U'" and "unifiess \<sigma> (zip ts1 ts2)"
+      by (simp_all add: unifiess_def)
+    then have "unifies \<sigma> (Fun f1 ts1, Fun f2 ts2)"
+      using \<open>unifiess \<sigma> (zip ts1 ts2)\<close> by (simp add: unifies_Fun_zip[OF \<open>length ts1 = length ts2\<close> \<open>f1 = f2\<close>])
+    then show ?thesis
+      using \<open>unifiess \<sigma> U'\<close> by (simp add: unifiess_def)
   next
     case False
     have "unify ((Fun f1 ts1, Fun f2 ts2) # U') = None"
