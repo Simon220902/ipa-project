@@ -435,6 +435,7 @@ qed
 lemma fv_eqs_finite[simp]: "finite (fv_eqs eqs)"
   by simp
 
+thm list_induct2
 lemma fv_zip_equal_length: "length ts = length ts' \<Longrightarrow> \<Union>(fv_eq ` set (zip ts ts')) = \<Union>(fv ` set ts) \<union>  \<Union>(fv ` set ts')"
 proof(induction ts ts' rule: list_induct2)
   case Nil
@@ -523,7 +524,6 @@ next
     
     have \<chi>\<^sub>2Lth:  "(U' @ zip ts1 ts2, (Fun f1 ts1, Fun f2 ts2) # U') \<in> measures [\<chi>\<^sub>2, \<chi>\<^sub>3]"
     proof(rule measures_less)
-      thm \<chi>\<^sub>2_def map_fst_zip
       have "\<chi>\<^sub>2 (U' @ zip ts1 ts2) = \<chi>\<^sub>2 U' + sum_list (map size_term (map fst (zip ts1 ts2)))"
         by (simp add: \<chi>\<^sub>2_def)
       also have "\<dots> =  \<chi>\<^sub>2 U' + sum_list (map size_term ts1)"
@@ -536,3 +536,35 @@ next
       using disjI2[OF conjI[OF \<chi>\<^sub>1Eq \<chi>\<^sub>2Lth]] by simp
   qed
 qed
+
+text \<open>(b)\<close>
+
+text \<open>(i)\<close>
+term is_mgu
+thm is_mgu_def unifiess_def
+lemma i: "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<sigma> eqs"
+proof(induction eqs rule: unify.induct)
+  case 1
+  then show ?case by (simp add: unifiess_def unifies_def)
+next
+  case (2 x t U')
+  then show ?case by (auto simp: unifiess_def unifies_def)
+next
+  case (3 f ts x U')
+  then show ?case sorry
+next
+  case (4 f1 ts1 f2 ts2 U')
+  then show ?case sorry
+qed
+
+
+text \<open>(ii)\<close>
+lemma ii:  "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<tau> eqs \<Longrightarrow> \<exists>\<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>"
+  sorry
+
+lemma soundness: "unify eqs = Some \<sigma> \<Longrightarrow> is_mgu \<sigma> eqs"
+  using i ii is_mgu_def by blast
+
+text \<open>(c)\<close>
+
+
