@@ -389,13 +389,15 @@ text \<open>Assignment 3\<close>
 
 text \<open>(a)\<close>
 
+fun scomp_lifted :: "('f,'v) subst option \<Rightarrow> ('f,'v) subst \<Rightarrow> ('f,'v) subst option" (infixl "\<circ>\<^sub>S\<^sup>\<bottom>" 75) where
+  "scomp_lifted None \<tau> = None"
+| "scomp_lifted (Some \<sigma>) \<tau> = Some (\<sigma> \<circ>\<^sub>S \<tau>)"
+
 function (sequential) unify :: "('f,'v) equations \<Rightarrow> ('f,'v) subst option" where
   "unify [] = Some Var"
 | "unify ((Var x,t) # U') =
      (if (x \<notin> fv t)
-      then case unify (sapply_eqs (Var(x := t)) U') of
-             None \<Rightarrow> Some (Var(x := t))
-           | Some \<sigma> \<Rightarrow> Some (\<sigma> \<circ>\<^sub>S Var(x := t))
+      then unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t)
       else if (Var x = t)
       then unify U'
       else None)"
@@ -541,14 +543,34 @@ text \<open>(b)\<close>
 
 text \<open>(i)\<close>
 term is_mgu
-thm is_mgu_def unifiess_def
+thm is_mgu_def unifiess_def unify.induct
 lemma i: "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<sigma> eqs"
 proof(induction eqs rule: unify.induct)
   case 1
-  then show ?case by (simp add: unifiess_def unifies_def)
+  then show ?case by (simp add: unifiess_def)
 next
+  thm unify.simps
   case (2 x t U')
-  then show ?case by (auto simp: unifiess_def unifies_def)
+  then show ?case 
+  proof(cases "x \<notin> fv t")
+    case True
+    then show ?thesis
+    proof(cases "unify (sapply_eqs (Var (x := t)) U')")
+      case None
+      thm None 2 True
+      thm unify.simps
+      have "unify ((Var x, t) # U') = unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t)"
+        using True by auto
+      also have "\<dots> = None \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t)"
+      then show ?thesis sorry
+    next
+      case (Some a)
+      then show ?thesis sorry
+    qed
+  next
+    case False
+    then show ?thesis sorry
+  qed
 next
   case (3 f ts x U')
   then show ?case sorry
