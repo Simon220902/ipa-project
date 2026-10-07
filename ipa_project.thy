@@ -557,6 +557,16 @@ lemma unifies_trivial: "unifies \<sigma> (t, t)"
 lemma unifiess_trivial: "unifiess \<sigma> ((t,t)#ts) = unifiess \<sigma> ts"
   by (auto simp: unifiess_def unifies_trivial)
 
+lemma unifies_eq_comm: "unifies \<sigma> (t1, t2) = unifies \<sigma> (t2, t1)"
+  by (auto simp: unifies_def)
+
+lemma unifiess_eq_comm: "unifiess \<sigma> ((t1, t2)#U') = unifiess \<sigma> ((t2, t1)#U')"
+  by (simp add: unifiess_def unifies_eq_comm)
+
+lemma unifiess_app_eq_cons: "unifiess \<sigma> (U' @ [(t1, t2)]) = unifiess \<sigma> ((t1, t2) # U')"
+  by (simp add: unifiess_def)
+
+
 
 term is_mgu
 thm is_mgu_def unifiess_def unify.induct
@@ -603,10 +613,30 @@ next
   qed
 next
   case (3 f ts x U')
-  then show ?case sorry
+  have "unifiess \<sigma> (U' @ [(Var x, Fun f ts)])"
+    using 3 by auto
+  then have "unifiess \<sigma> ((Var x, Fun f ts) # U')"
+    by (simp only: unifiess_app_eq_cons)
+  then show ?case by (simp only: unifiess_eq_comm)
 next
   case (4 f1 ts1 f2 ts2 U')
-  then show ?case sorry
+  then show ?case
+    thm unify.simps
+  proof (cases "f1 = f2 \<and> length ts1 = length ts2")
+    case True
+    thm 4(1)[OF True]
+    have "unify (U' @ zip ts1 ts2) = Some \<sigma>" using True 4(2) by simp
+    then have "unifiess \<sigma> (U' @ zip ts1 ts2)" using True by (auto intro: 4(1))
+    then have "unifiess \<sigma> (U' @ [(Fun f1 ts1, Fun f2 ts2)])"
+    
+    then show ?thesis sorry
+  next
+    case False
+    have "unify ((Fun f1 ts1, Fun f2 ts2) # U') = None"
+      using False by auto
+    then show ?thesis using \<open>unify ((Fun f1 ts1, Fun f2 ts2) # U') = Some \<sigma>\<close> by simp
+  qed
+  
 qed
 
 
