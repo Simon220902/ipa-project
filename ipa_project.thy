@@ -300,9 +300,6 @@ fun fv_eq :: "('f,'v) equation \<Rightarrow> 'v set" where
 fun fv_eqs :: "('f,'v) equations \<Rightarrow> 'v set" where
   "fv_eqs es = (\<Union>e \<in> (list.set es). fv_eq e)"
 
-(*  "fv_eqs [] = {}"
-| "fv_eqs (e#es) = (fv_eq e) \<union> (fv_eqs es)"*)
-
 fun sapply_eq :: "('f,'v) subst \<Rightarrow> ('f,'v) equation \<Rightarrow> ('f,'v) equation" where
   "sapply_eq \<sigma> (t1, t2) = (\<sigma> \<cdot> t1, \<sigma> \<cdot> t2)"
 fun sapply_eqs :: "('f,'v) subst \<Rightarrow> ('f,'v) equations \<Rightarrow> ('f,'v) equations" where
@@ -542,6 +539,25 @@ qed
 text \<open>(b)\<close>
 
 text \<open>(i)\<close>
+
+lemma sapply_trivial: "x \<notin> fv t \<Longrightarrow> (Var(x:=t)) \<cdot> t = t"
+proof(induction t)
+  case (Var x)
+  then show ?case by auto
+next
+  case (Fun f ts)
+  thm Fun Var_sapply_id fun_upd_other sapply_cong map_cong
+  then show ?case sorry
+    (* by (metis Var_sapply_id fun_upd_other sapply_cong) (*This works but we should write it out better*)*)
+qed
+
+lemma unifies_trivial: "unifies \<sigma> (t, t)"
+  by (auto simp: unifies_def)
+
+lemma unifiess_trivial: "unifiess \<sigma> ((t,t)#ts) = unifiess \<sigma> ts"
+  by (auto simp: unifiess_def unifies_trivial)
+
+
 term is_mgu
 thm is_mgu_def unifiess_def unify.induct
 lemma i: "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<sigma> eqs"
@@ -557,15 +573,28 @@ next
     then show ?thesis
     proof(cases "unify (sapply_eqs (Var (x := t)) U')")
       case None
-      thm None 2 True
-      thm unify.simps
-      have "unify ((Var x, t) # U') = unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t)"
-        using True by auto
-      also have "\<dots> = None \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t)"
-      then show ?thesis sorry
+      have "unify ((Var x, t) # U') = None" using True None by simp
+      then show ?thesis using \<open>unify ((Var x, t) # U') = Some \<sigma>\<close> by auto
     next
-      case (Some a)
-      then show ?thesis sorry
+      case (Some \<sigma>')
+      have sigma: "\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)" using 2 True Some by simp
+      thm 2 True Some
+      then have "unifiess (\<sigma>' \<circ>\<^sub>S Var(x := t)) ((Var x, t) # U') = unifiess \<sigma>' (sapply_eqs (Var(x := t)) ((Var x, t) # U'))"
+        by (simp only: unifiess_sapply_eqs)
+      also have "\<dots> = unifiess \<sigma>' ((t, t) # sapply_eqs (Var(x := t)) U')"
+        using sapply_trivial[OF True] by simp
+      also have "\<dots> = unifiess \<sigma>' (sapply_eqs (Var(x := t)) U')"
+        by (simp only: unifiess_trivial)
+      also have "\<dots> = unifiess (\<sigma>' \<circ>\<^sub>S Var(x := t)) U'"
+        by (simp only: unifiess_sapply_eqs)
+      thm unifiess_trivial
+
+
+      thm unifies_sapply_eq unifiess_sapply_eqs
+      thm Some unifiess_def
+      thm sapply_eqs.simps sapply_eq.simps
+
+      finally show ?thesis using sigma try 
     qed
   next
     case False
