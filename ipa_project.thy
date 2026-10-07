@@ -561,7 +561,7 @@ lemma unifiess_trivial: "unifiess \<sigma> ((t,t)#ts) = unifiess \<sigma> ts"
 term is_mgu
 thm is_mgu_def unifiess_def unify.induct
 lemma i: "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<sigma> eqs"
-proof(induction eqs rule: unify.induct)
+proof(induction eqs arbitrary: \<sigma> rule: unify.induct)
   case 1
   then show ?case by (simp add: unifiess_def)
 next
@@ -577,28 +577,29 @@ next
       then show ?thesis using \<open>unify ((Var x, t) # U') = Some \<sigma>\<close> by auto
     next
       case (Some \<sigma>')
-      have sigma: "\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)" using 2 True Some by simp
-      thm 2 True Some
-      then have "unifiess (\<sigma>' \<circ>\<^sub>S Var(x := t)) ((Var x, t) # U') = unifiess \<sigma>' (sapply_eqs (Var(x := t)) ((Var x, t) # U'))"
+      have "\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)" using 2 True Some by simp
+      then have "unifiess \<sigma> ((Var x, t) # U') = unifiess \<sigma>' (sapply_eqs (Var(x := t)) ((Var x, t) # U'))"
         by (simp only: unifiess_sapply_eqs)
       also have "\<dots> = unifiess \<sigma>' ((t, t) # sapply_eqs (Var(x := t)) U')"
         using sapply_trivial[OF True] by simp
       also have "\<dots> = unifiess \<sigma>' (sapply_eqs (Var(x := t)) U')"
         by (simp only: unifiess_trivial)
-      also have "\<dots> = unifiess (\<sigma>' \<circ>\<^sub>S Var(x := t)) U'"
-        by (simp only: unifiess_sapply_eqs)
-      thm unifiess_trivial
-
-
-      thm unifies_sapply_eq unifiess_sapply_eqs
-      thm Some unifiess_def
-      thm sapply_eqs.simps sapply_eq.simps
-
-      finally show ?thesis using sigma try 
+      finally show "unifiess \<sigma> ((Var x, t) # U')" using 2(1)[OF True Some] by simp
     qed
   next
-    case False
-    then show ?thesis sorry
+    case x_in_fv_t: False
+    then show ?thesis
+    proof(cases "Var x = t")
+      case True
+      have "unify ((Var x, t) # U') = unify U'" using x_in_fv_t True by auto
+      then have "unify U' = Some \<sigma>" using 2 by simp
+      then have "unifiess \<sigma> U'" using x_in_fv_t True by (auto intro: 2(2))
+      then show ?thesis by (simp only: unifiess_trivial True)
+    next
+      case False
+      have "unify ((Var x, t) # U') = None" using x_in_fv_t False by simp
+      then show ?thesis using \<open>unify ((Var x, t) # U') = Some \<sigma>\<close> by simp
+    qed
   qed
 next
   case (3 f ts x U')
