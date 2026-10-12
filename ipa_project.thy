@@ -540,15 +540,24 @@ text \<open>(b)\<close>
 text \<open>(i)\<close>
 
 lemma sapply_trivial: "x \<notin> fv t \<Longrightarrow> (Var(x:=t)) \<cdot> t = t"
-proof(induction t)
-  case (Var x)
-  then show ?case by auto
-next
-  case (Fun f ts)
-  thm Fun Var_sapply_id fun_upd_other sapply_cong map_cong
-  then show ?case sorry
-    (* by (metis Var_sapply_id fun_upd_other sapply_cong) (*This works but we should write it out better*)*)
+proof -
+  assume "x \<notin> fv t"
+  have "(Var(x:=t)) \<cdot> t = Var \<cdot> t"
+  proof (rule sapply_cong)
+    fix y
+    assume "y \<in> fv t"
+    then have "y \<noteq> x"
+      using \<open>x \<notin> fv t\<close> by auto
+    then show "(Var(x:=t)) y = Var y"
+      by simp
+  qed
+  also have "\<dots> = t"
+    by (rule Var_sapply_id)
+  finally show ?thesis .
 qed
+
+lemma scomp_trivial: "\<tau> x = \<tau> \<cdot> t \<Longrightarrow> \<tau> \<circ>\<^sub>S (Var (x := t)) = \<tau>"
+  by auto
 
 lemma unifies_trivial: "unifies \<sigma> (t, t)"
   by (auto simp: unifies_def)
@@ -579,6 +588,8 @@ proof -
   finally show ?thesis .
 qed
 
+lemma "x \<notin> fv t \<Longrightarrow> Var x \<noteq> t \<Longrightarrow> unifiess \<tau> ((Var x, t) # U') \<longleftrightarrow> unifiess \<tau> (sapply_eqs (Var(x := t)) U')"
+  try
 
 thm list_induct2 unifies_def unifiess_def
 
@@ -638,7 +649,6 @@ next
 next
   case (4 f1 ts1 f2 ts2 U')
   then show ?case
-    thm unify.simps
   proof (cases "f1 = f2 \<and> length ts1 = length ts2")
     case True
     then have "f1 = f2" and "length ts1 = length ts2" by simp_all
@@ -658,16 +668,109 @@ next
       using False by auto
     then show ?thesis using \<open>unify ((Fun f1 ts1, Fun f2 ts2) # U') = Some \<sigma>\<close> by simp
   qed
-  
 qed
 
 
 text \<open>(ii)\<close>
 lemma ii:  "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<tau> eqs \<Longrightarrow> \<exists>\<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>"
-  sorry
+proof(induction eqs arbitrary: \<sigma> rule: unify.induct)
+  case 1
+  then show ?case by simp
+next
+  case (2 x t U')
+  thm 2 
+  then show ?case 
+  proof(cases "x \<notin> fv t")
+    case True
+    then show ?thesis
+    proof(cases "unify (sapply_eqs (Var (x := t)) U')")
+      case None
+      have "unify ((Var x, t) # U') = None" using True None by simp
+      then show ?thesis using \<open>unify ((Var x, t) # U') = Some \<sigma>\<close> by auto
+    next
+      case (Some \<sigma>')
+      have "\<tau> x = \<tau> \<cdot> t" using 2(4) by (simp add: unifiess_def unifies_def)
+      then have "\<tau> \<circ>\<^sub>S Var(x := t) = \<tau>" by (rule scomp_trivial)
+      have "\<sigma> = \<sigma>' \<circ>\<^sub>S (Var(x:=t))"
+        using 2(3) Some True by simp
+      have "unifiess \<tau> U'"
+        using 2(4) by (simp add: unifiess_def)
+      then have "unifiess \<tau> (sapply_eqs (Var(x := t)) U')"
+        by (simp only: unifiess_sapply_eqs \<open>\<tau> \<circ>\<^sub>S Var(x := t) = \<tau>\<close>)
+      from 2(1)[OF True Some this] obtain \<rho> where "\<tau> = \<rho> \<circ>\<^sub>S \<sigma>'" by auto
+      have "\<tau> = \<tau> \<circ>\<^sub>S Var(x := t)"
+        by (simp only: \<open>\<tau> \<circ>\<^sub>S Var(x := t) = \<tau>\<close>)
+      also have "\<dots> = (\<rho> \<circ>\<^sub>S \<sigma>') \<circ>\<^sub>S Var(x := t)"
+        by (simp only: \<open>\<tau> = \<rho> \<circ>\<^sub>S \<sigma>'\<close>)
+      also have "\<dots> = \<rho> \<circ>\<^sub>S (\<sigma>' \<circ>\<^sub>S Var(x := t))"
+        by (simp only: scomp_assoc)
+      also have "\<dots> = \<rho> \<circ>\<^sub>S \<sigma>"
+        by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S (Var(x:=t))\<close>)
+      finally show ?thesis
+        by auto
+    qed
+  next
+    case f: False
+    then show ?thesis
+    proof(cases "Var x = t")
+      case True
+      thm 2(3) True
+      have "unify U' = Some \<sigma>"
+        using 2(3) True by auto
+      moreover have "unifiess \<tau> U'"
+        using 2(4) by (auto simp: unifiess_def)
+      ultimately show ?thesis by (rule 2(2)[OF f True ])
+    next
+      case False
+      have "unify ((Var x, t) # U') = None"
+        using f False by simp
+      then show ?thesis using \<open>unify ((Var x, t) # U') = Some \<sigma>\<close> by auto
+    qed
+  qed
+next
+  case (3 f ts x U')
+  then show ?case
+    by (simp add: unifiess_app_eq_cons unifiess_eq_comm)
+next
+  case (4 f1 ts1 f2 ts2 U')
+  then show ?case 
+  proof (cases "f1 = f2 \<and> length ts1 = length ts2")
+    case True
+    then have "f1 = f2" and "length ts1 = length ts2" by simp_all
+    have "unify (U' @ zip ts1 ts2) = Some \<sigma>"
+      using 4(2) True by simp
+    have "unifies \<tau> (Fun f1 ts1, Fun f2 ts2)" and "unifiess \<tau> U'"
+      using 4(3) by (simp_all add: unifiess_def)
+    then have "unifiess \<tau> (zip ts1 ts2)"
+      by (simp add: unifies_Fun_zip[OF \<open>length ts1 = length ts2\<close> \<open>f1 = f2\<close>])
+    then have "unifiess \<tau> (U' @ zip ts1 ts2)"
+      using \<open>unifiess \<tau> U'\<close> \<open>unifiess \<tau> (zip ts1 ts2)\<close> by (auto simp: unifiess_def)
+    show ?thesis
+      using \<open>unify (U' @ zip ts1 ts2) = Some \<sigma>\<close> \<open>unifiess \<tau> (U' @ zip ts1 ts2)\<close>
+      by (rule 4(1)[OF True])
+  next
+    case False
+    have "unify ((Fun f1 ts1, Fun f2 ts2) # U') = None"
+      using False by auto
+    then show ?thesis using \<open>unify ((Fun f1 ts1, Fun f2 ts2) # U') = Some \<sigma>\<close> by auto
+  qed
+qed
 
 lemma soundness: "unify eqs = Some \<sigma> \<Longrightarrow> is_mgu \<sigma> eqs"
-  using i ii is_mgu_def by blast
+proof -
+  assume "unify eqs = Some \<sigma>"
+  then have "unifiess \<sigma> eqs" by (rule i)
+  have "\<forall>\<tau>. unifiess \<tau> eqs \<longrightarrow> (\<exists>\<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>)"
+  proof (intro allI impI)
+    fix \<tau>
+    assume "unifiess \<tau> eqs"
+    show "\<exists>\<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>"
+      using \<open>unify eqs = Some \<sigma>\<close> \<open>unifiess \<tau> eqs\<close> by (rule ii)
+  qed
+  show ?thesis
+    using \<open>unifiess \<sigma> eqs\<close> \<open>\<forall>\<tau>. unifiess \<tau> eqs \<longrightarrow> (\<exists>\<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>)\<close>
+    unfolding is_mgu_def by (rule conjI)
+qed
 
 text \<open>(c)\<close>
 
