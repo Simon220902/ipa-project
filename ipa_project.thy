@@ -843,8 +843,47 @@ next
   qed
 next
   case (3 f ts x U')
-  then show ?case sorry
+  thm unify.simps(3) 
+  from \<open>\<exists>\<tau>. unifiess \<tau> ((Fun f ts, Var x) # U')\<close> obtain "\<tau>" where "unifiess \<tau> ((Fun f ts, Var x) # U')" by auto
+  then have "unifiess \<tau> ((Var x, Fun f ts) # U')" by (simp only: unifiess_eq_comm)
+  then have "unifiess \<tau> (U' @ [(Var x, Fun f ts)])" by (simp only: unifiess_app_eq_cons)
+  then show ?case using 3 by auto
 next
   case (4 f1 ts1 f2 ts2 U')
-  then show ?case sorry
+  from \<open>\<exists>\<tau>. unifiess \<tau> ((Fun f1 ts1, Fun f2 ts2) # U')\<close> obtain "\<tau>" where "unifiess \<tau> ((Fun f1 ts1, Fun f2 ts2) # U')" by auto
+  then show ?case
+  proof (cases "f1 = f2 \<and> length ts1 = length ts2")
+    case True
+    have "unifies \<tau> (Fun f1 ts1, Fun f2 ts2)" and "unifiess \<tau> U'"
+      using \<open>unifiess \<tau> ((Fun f1 ts1, Fun f2 ts2) # U')\<close> by (simp_all add: unifiess_def)
+    then have "unifiess \<tau> (zip ts1 ts2)"
+      using \<open>f1 = f2 \<and> length ts1 = length ts2\<close> by (simp add: unifies_Fun_zip)
+    then have "unifiess \<tau> (U' @ zip ts1 ts2)"
+      using \<open>unifiess \<tau> U'\<close> \<open>unifiess \<tau> (zip ts1 ts2)\<close> by (auto simp: unifiess_def)
+    then have "\<exists> \<tau>. unifiess \<tau> (U' @ zip ts1 ts2)"
+      by auto
+    then have "unify (U' @ zip ts1 ts2) \<noteq> None" by (rule 4(1)[OF True])
+    then show ?thesis using True by simp
+  next
+    case False
+    have "\<tau> \<cdot> Fun f1 ts1 = \<tau> \<cdot> Fun f2 ts2"
+      using \<open>unifiess \<tau> ((Fun f1 ts1, Fun f2 ts2) # U')\<close> by (simp add: unifiess_def unifies_def)
+    then have "f1 = f2" and "length ts1 = length ts2" 
+      by (auto intro: map_eq_imp_length_eq)
+    then show ?thesis using False by simp
+  qed
+qed
+
+lemma completeness: "(\<exists> \<tau>. unifiess \<tau> U) \<Longrightarrow> \<exists> \<sigma>. unify U = Some \<sigma> \<and> is_mgu \<sigma> U"
+proof -
+  assume "\<exists> \<tau>. unifiess \<tau> U"
+  then show ?thesis
+  proof (cases "unify U")
+    case None
+    have "unify U \<noteq> None" using \<open>\<exists> \<tau>. unifiess \<tau> U\<close> by (rule lemma2)
+    then show ?thesis using None by simp
+  next
+    case (Some \<sigma>)
+    then show ?thesis using soundness by auto
+  qed
 qed
