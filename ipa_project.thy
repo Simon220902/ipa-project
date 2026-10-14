@@ -588,9 +588,6 @@ proof -
   finally show ?thesis .
 qed
 
-lemma "x \<notin> fv t \<Longrightarrow> Var x \<noteq> t \<Longrightarrow> unifiess \<tau> ((Var x, t) # U') \<longleftrightarrow> unifiess \<tau> (sapply_eqs (Var(x := t)) U')"
-  try
-
 thm list_induct2 unifies_def unifiess_def
 
 
@@ -773,5 +770,81 @@ proof -
 qed
 
 text \<open>(c)\<close>
+lemma size_x_strict_less: "x \<in> fv t \<Longrightarrow> Var x \<noteq> t \<Longrightarrow> size_term (\<sigma> x) < size_term (\<sigma> \<cdot> t)"
+proof (induction t)
+  case (Var x)
+  then show ?case by auto
+next
+  case (Fun f ts)
+  thm size_term.simps fv.simps Fun(1)[where x2a = t]
+  have "\<exists>t'. t' \<in> set ts \<and> x \<in> fv t'" using Fun(2) by auto
+  then obtain "t'" where "t' \<in> set ts" and "x \<in> fv t'" by auto
+  have size_fun: "size_term (\<sigma> \<cdot> Fun f ts) = 1 + sum_list (map (size_term \<circ> ((\<cdot>) \<sigma>)) ts)" by simp
+  have "size_term (\<sigma> \<cdot> t') \<in> set (map (size_term \<circ> ((\<cdot>) \<sigma>)) ts)" using \<open>t' \<in> set ts\<close> by simp
+  then have "size_term (\<sigma> \<cdot> t') \<le> sum_list (map (size_term \<circ> ((\<cdot>) \<sigma>)) ts)" by (rule Groups_List.canonically_ordered_monoid_add_class.member_le_sum_list)
+  then have t_ge_ts: "1 + size_term (\<sigma> \<cdot> t') \<le> size_term (\<sigma> \<cdot> Fun f ts)" by (simp add: size_fun)
+  then show ?case
+  proof (cases "Var x = t'")
+    case True
+    then show ?thesis using t_ge_ts True by auto
+  next
+    case False
+    have "size_term (\<sigma> x) < size_term (\<sigma> \<cdot> t')"
+      using \<open>t' \<in> set ts\<close> \<open>x \<in> fv t'\<close> False by (rule Fun(1))
+    then show ?thesis using t_ge_ts by auto
+  qed
+qed
+  
 
-
+lemma lemma2: "(\<exists> \<tau>. unifiess \<tau> U) \<Longrightarrow> unify U \<noteq> None"
+proof (induction U rule: unify.induct)
+  case 1
+  thm unify.simps
+  then show ?case by simp
+next
+  case (2 x t U')
+  thm unify.simps(2) 2
+  from \<open>\<exists>\<tau>. unifiess \<tau> ((Var x, t) # U')\<close> obtain "\<tau>" where "unifiess \<tau> ((Var x, t) # U')" by auto
+  then show ?case
+  proof (cases "x \<notin> fv t")
+    case True
+    thm HOL.exE Hilbert_Choice.someI2_ex scomp_trivial 2
+    have "\<tau> x = \<tau> \<cdot> t" using \<open>unifiess \<tau> ((Var x, t) # U')\<close> by (simp add: unifiess_def unifies_def)
+    then have "\<tau> \<circ>\<^sub>S Var(x := t) = \<tau>" by (rule scomp_trivial)
+    have "unifiess \<tau> U'"
+      using \<open>unifiess \<tau> ((Var x, t) # U')\<close> by (simp add: unifiess_def)
+    then have "unifiess \<tau> (sapply_eqs (Var(x := t)) U')"
+      by (simp only: unifiess_sapply_eqs \<open>\<tau> \<circ>\<^sub>S Var(x := t) = \<tau>\<close>)
+    then have "\<exists> \<tau>. (unifiess \<tau> (sapply_eqs (Var(x := t)) U'))" by auto
+    then have "unify (sapply_eqs (Var(x := t)) U') \<noteq> None" by (rule 2(1)[OF True])
+    then have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) \<noteq> None" by auto
+    then show ?thesis using True by simp
+  next
+    case x_in_fv_t: False
+    then show ?thesis
+    proof (cases "Var x = t")
+      case True
+      have "unifiess \<tau> U'" 
+        using \<open>unifiess \<tau> ((Var x, t) # U')\<close> by (simp add: unifiess_def)
+      then have "\<exists>\<tau>. unifiess \<tau> U'" by auto
+      then have "unify U' \<noteq> None" by (rule 2(2)[OF x_in_fv_t True])
+      have "unify U' = unify ((Var x, t) # U')" using x_in_fv_t True by auto
+      then show ?thesis using \<open>unify U' \<noteq> None\<close> by simp
+    next
+      case False
+      thm False x_in_fv_t 2 
+      thm unifiess_def size_term.simps
+      have "\<tau> x = \<tau> \<cdot> t" using x_in_fv_t False \<open>unifiess \<tau> ((Var x, t) # U')\<close> by (simp add: unifies_def unifiess_def)
+      then have "size_term (\<tau> x) = size_term (\<tau> \<cdot> t)" by simp
+      have "size_term (\<tau> x) < size_term (\<tau> \<cdot> t)" using x_in_fv_t False by (auto intro: size_x_strict_less)
+      then have "size_term (\<tau> x) \<noteq> size_term (\<tau> \<cdot> t)" by simp
+      then show ?thesis using \<open>size_term (\<tau> x) = size_term (\<tau> \<cdot> t)\<close> by simp
+    qed
+  qed
+next
+  case (3 f ts x U')
+  then show ?case sorry
+next
+  case (4 f1 ts1 f2 ts2 U')
+  then show ?case sorry
+qed
