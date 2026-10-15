@@ -390,6 +390,19 @@ fun scomp_lifted :: "('f,'v) subst option \<Rightarrow> ('f,'v) subst \<Rightarr
   "scomp_lifted None \<tau> = None"
 | "scomp_lifted (Some \<sigma>) \<tau> = Some (\<sigma> \<circ>\<^sub>S \<tau>)"
 
+lemma scomp_lifted_some: "m \<circ>\<^sub>S\<^sup>\<bottom> \<tau> = Some \<sigma> \<Longrightarrow> \<exists> \<sigma>'. m = Some \<sigma>' \<and> \<sigma> = \<sigma>' \<circ>\<^sub>S \<tau>"
+proof -
+  assume "m \<circ>\<^sub>S\<^sup>\<bottom> \<tau> = Some \<sigma>"
+  then show ?thesis
+  proof (cases m)
+    case None
+    then show ?thesis using \<open>m \<circ>\<^sub>S\<^sup>\<bottom> \<tau> = Some \<sigma>\<close> by simp
+  next
+    case (Some \<sigma>')
+    then show ?thesis using \<open>m \<circ>\<^sub>S\<^sup>\<bottom> \<tau> = Some \<sigma>\<close> by simp
+  qed
+qed
+
 function (sequential) unify :: "('f,'v) equations \<Rightarrow> ('f,'v) subst option" where
   "unify [] = Some Var"
 | "unify ((Var x,t) # U') =
@@ -449,6 +462,26 @@ next
   finally show ?case .
 qed
 
+lemma fv_eqs_sapply_single: "x \<notin> fv t \<Longrightarrow> fv_eqs (sapply_eqs (Var(x := t)) U') \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
+proof -
+  assume "x \<notin> fv t"
+  have "t \<noteq> Var x" using \<open>x \<notin> fv t\<close> by auto
+  have "(fv_eqs (sapply_eqs (Var(x := t)) U')) = (\<Union> y \<in> fv_eqs U'. fv ((Var(x := t)) y))"
+    by (simp only: fv_eqs_sapply)
+  also have "\<dots> \<subseteq>  (\<Union> y \<in> fv_eqs U'. ({y} - sdom (Var(x := t))) \<union> svran (Var(x := t)))"
+  proof (rule UN_mono)
+    fix y
+    show "fv_eqs U' \<subseteq> fv_eqs U'" by simp
+    show "fv ((Var(x := t)) y) \<subseteq> ({y} - sdom (Var(x := t))) \<union> svran (Var(x := t))"
+      using fv_sapply_sdom_svran[of _ "Var(x := t)" "Var y"] by (simp add: subset_iff)
+  qed
+  also have "\<dots> = (\<Union> y \<in> fv_eqs U'. ({y} - {x}) \<union> fv t)"
+    using  \<open>t \<noteq> Var x\<close> by simp (*add: sdom_single_non_trivial[OF \<open>t \<noteq> Var x\<close>] svran_single_non_trivial[OF \<open>t \<noteq> Var x\<close>])*)
+  also have "\<dots> \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
+    by auto
+  finally show ?thesis .
+qed
+
 termination unify
 proof(relation "measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]")
   show "wf (measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3])" by simp
@@ -456,22 +489,10 @@ next
   (* Unify: \<chi>\<^sub>1: < *)
   fix x t U'
   assume "x \<notin> fv t"
-  have "t \<noteq> Var x" using \<open>x \<notin> fv t\<close> by auto
   have subset: "fv_eqs (sapply_eqs (Var(x := t)) U') \<subset> fv_eqs ((Var x, t) # U')"
   proof -
-    have "(fv_eqs (sapply_eqs (Var(x := t)) U')) = (\<Union> y \<in> fv_eqs U'. fv ((Var(x := t)) y))"
-      by (simp only: fv_eqs_sapply)
-    also have "\<dots> \<subseteq>  (\<Union> y \<in> fv_eqs U'. ({y} - sdom (Var(x := t))) \<union> svran (Var(x := t)))"
-    proof (rule UN_mono)
-      fix y
-      show "fv_eqs U' \<subseteq> fv_eqs U'" by simp
-      show "fv ((Var(x := t)) y) \<subseteq> ({y} - sdom (Var(x := t))) \<union> svran (Var(x := t))"
-        using fv_sapply_sdom_svran[of _ "Var(x := t)" "Var y"] by (simp add: subset_iff)
-    qed
-    also have "\<dots> = (\<Union> y \<in> fv_eqs U'. ({y} - {x}) \<union> fv t)"
-      using  \<open>t \<noteq> Var x\<close> by simp (*add: sdom_single_non_trivial[OF \<open>t \<noteq> Var x\<close>] svran_single_non_trivial[OF \<open>t \<noteq> Var x\<close>])*)
-    also have "\<dots> \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
-      by auto
+    have "fv_eqs (sapply_eqs (Var(x := t)) U') \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
+      using \<open>x \<notin> fv t\<close> by (rule fv_eqs_sapply_single)
     also have "\<dots> \<subset> fv_eqs ((Var x, t) # U')"
       using \<open>x \<notin> fv t\<close> by auto
     finally show ?thesis .
@@ -886,4 +907,55 @@ proof -
     case (Some \<sigma>)
     then show ?thesis using soundness by auto
   qed
+qed
+
+text \<open>(d)\<close>
+lemma lemma3_i_ii_iii: "unify U = Some \<sigma> \<Longrightarrow> 
+                          fv_eqs (sapply_eqs \<sigma> U) \<subseteq> fv_eqs U \<and> 
+                          sdom \<sigma> \<subseteq> fv_eqs U \<and>
+                          svran \<sigma> \<subseteq> fv_eqs U"
+proof (induction U arbitrary: \<sigma> rule: unify.induct)
+  case 1
+  then show ?case by simp
+next
+  case (2 x t U')
+  then show ?case
+  proof (cases "x \<notin> fv t")
+    case True
+    let ?U = "(Var x, t) # U'"
+    thm 2
+    have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) = Some \<sigma>" using 2 True by simp
+    thm scomp_lifted_some[OF this]
+    from scomp_lifted_some[OF this] obtain \<sigma>' where \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close> and \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by auto
+    thm 2(1)[OF True \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>]
+    
+    have "fv_eqs (sapply_eqs \<sigma>' (sapply_eqs (Var(x := t)) U')) \<subseteq> fv_eqs (sapply_eqs (Var(x := t)) U')" using 2(1)[OF True \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>] by auto
+    also have "\<dots> \<subseteq> fv t \<union> fv_eqs U'" using fv_eqs_sapply_single[OF True] by auto
+    finally have eq_1: "fv_eqs (sapply_eqs \<sigma>' (sapply_eqs (Var(x := t)) U')) \<subseteq> fv t \<union> fv_eqs U'" .
+    
+    have "sdom \<sigma>' \<subseteq> fv_eqs (sapply_eqs (Var(x := t)) U')" using 2(1)[OF True \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>] by auto
+    also have "\<dots> \<subseteq> fv t \<union> fv_eqs U'" using fv_eqs_sapply_single[OF True] by auto
+    finally have eq_2: "sdom \<sigma>' \<subseteq> fv t \<union> fv_eqs U'" .
+
+    have "svran \<sigma>' \<subseteq> fv_eqs (sapply_eqs (Var(x := t)) U')" using 2(1)[OF True \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>] by auto
+    also have "\<dots> \<subseteq> fv t \<union> fv_eqs U'" using fv_eqs_sapply_single[OF True] by auto
+    finally have eq_3: "svran \<sigma>' \<subseteq> fv t \<union> fv_eqs U'" .
+
+    have "fv_eqs ?U = fv t \<union> fv_eqs U' \<union> {x}" by simp
+
+    have "fv_eqs (sapply_eqs \<sigma> ?U) = fv_eqs (sapply_eqs (\<sigma>' \<circ>\<^sub>S Var(x := t)) ?U)" using \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by simp
+    also have "\<dots> = fv_eqs (sapply_eqs \<sigma>' (sapply_eqs (Var(x := t)) ?U))" by (simp only: sapply_eqs_scomp_distrib)
+    also have "\<dots> = fv (\<sigma>' \<cdot> t) \<union> fv_eqs (sapply_eqs \<sigma>' (sapply_eqs (Var(x := t)) U'))" sorry
+    then have new_i: "fv_eqs (sapply_eqs \<sigma> ?U) \<subseteq> fv_eqs ?U" using fv_sapply_sdom_svran eq_1 eq_3
+    then show ?thesis using 
+  next
+    case False
+    then show ?thesis sorry
+  qed
+next
+  case (3 f ts x U')
+  then show ?case sorry
+next
+  case (4 f1 ts1 f2 ts2 U')
+  then show ?case sorry
 qed
