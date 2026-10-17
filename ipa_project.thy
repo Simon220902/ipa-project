@@ -1160,3 +1160,90 @@ fun wf_eq :: "('f \<Rightarrow> nat) \<Rightarrow> ('f,'v) equation \<Rightarrow
 
 fun wf_eqs :: "('f \<Rightarrow> nat) \<Rightarrow> ('f,'v) equations \<Rightarrow> bool" where
   "wf_eqs arity es = (\<forall>e \<in> set es. wf_eq arity e)"
+
+text \<open>(b)\<close>
+
+lemma wf_term_sapply:
+  "\<lbrakk> wf_term arity t; wf_subst arity \<sigma> \<rbrakk> \<Longrightarrow> wf_term arity (\<sigma> \<cdot> t)"
+proof (induction t)
+  case (Var x)
+  thm wf_subst_def
+  then have "(\<forall>x. wf_term arity (\<sigma> x))" by (simp add: wf_subst_def)
+  then show ?case by simp
+next
+  case (Fun f ts)
+  then show ?case by simp
+qed
+
+lemma wf_subst_scomp:
+  "\<lbrakk> wf_subst arity \<sigma>; wf_subst arity \<tau> \<rbrakk> \<Longrightarrow> wf_subst arity (\<sigma> \<circ>\<^sub>S \<tau>)"
+  by (simp add: wf_subst_def wf_term_sapply)
+
+lemma wf_subst_Var: "wf_subst arity Var"
+  by (simp add: wf_subst_def)
+
+lemma wf_subst_single:
+  "wf_term arity t \<Longrightarrow> wf_subst arity (Var(x := t))"
+  by (simp add: wf_subst_def)
+
+lemma wf_eqs_sapply_eqs:
+  "\<lbrakk> wf_eqs arity U; wf_subst arity \<sigma> \<rbrakk> \<Longrightarrow> wf_eqs arity (sapply_eqs \<sigma> U)"
+  using wf_term_sapply by fastforce
+
+lemma wf_eqs_zip:
+  assumes "wf_term arity (Fun f1 ts1)" and "wf_term arity (Fun f2 ts2)"
+  shows "wf_eqs arity (zip ts1 ts2)"
+  unfolding wf_eqs.simps
+proof (rule ballI)
+  fix e
+  assume assm: "e \<in> set (zip ts1 ts2)"
+  obtain e1 e2 where "e = (e1, e2)" by fastforce
+  have assm2: "(e1, e2) \<in> set (zip ts1 ts2)" using assm by (simp only: \<open>e = (e1, e2)\<close>)
+  show "wf_eq arity e" 
+    using set_zip_leftD[OF assm2] set_zip_rightD[OF assm2] \<open>e = (e1, e2)\<close> assms(1,2) by auto
+qed
+
+lemma wf_subst_unify:
+  "\<lbrakk> unify eqs = Some \<sigma>; wf_eqs arity eqs \<rbrakk> \<Longrightarrow> wf_subst arity \<sigma>"
+proof (induction eqs arbitrary: \<sigma> rule: unify.induct)
+  case 1
+  then show ?case by (simp add: wf_subst_Var)
+next
+  case (2 x t U')
+  show ?case
+  proof (cases "x \<notin> fv t")
+    case x_not_in_fv_t: True
+    have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) = Some \<sigma>" using 2 x_not_in_fv_t by simp
+    from scomp_lifted_some[OF this] obtain \<sigma>' where \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close> and \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by auto
+    have wf_t: "wf_term arity t" using "2.prems"(2) by simp
+    have wf_U': "wf_eqs arity U'" using "2.prems"(2) by simp
+    have wf_single: "wf_subst arity (Var(x := t))" by (rule wf_subst_single[OF wf_t])
+    have "wf_eqs arity (sapply_eqs (Var(x := t)) U')" by (rule wf_eqs_sapply_eqs[OF wf_U' wf_single])
+    then have "wf_subst arity \<sigma>'"
+      by (rule "2.IH"(1)[OF x_not_in_fv_t \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>])
+    then have "wf_subst arity (\<sigma>' \<circ>\<^sub>S Var(x := t))" using wf_single by (rule wf_subst_scomp)
+    then show ?thesis by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
+  next
+    case x_in_fv_t: False
+    show ?thesis
+    proof (cases "Var x = t")
+      case True
+      show ?thesis using "2.IH"(2) "2.prems"(1,2) True by auto
+    next
+      case False
+      then show ?thesis using 2(3) x_in_fv_t by auto
+    qed
+  qed
+next
+  case (3 f ts x U')
+  then show ?case by simp
+next
+  case (4 f1 ts1 f2 ts2 U')
+  have cond: "f1 = f2 \<and> length ts1 = length ts2" using 4(2) by (simp split: if_splits)
+  then have len: "length ts1 = length ts2" by simp
+  have rec: "unify (U' @ zip ts1 ts2) = Some \<sigma>" using 4(2) cond by auto
+  have wf_Fun: "wf_term arity (Fun f1 ts1)" "wf_term arity (Fun f2 ts2)" using 4(3) by simp_all
+  have wf_U': "wf_eqs arity U'" using 4(3) by simp
+  have "wf_eqs arity (U' @ zip ts1 ts2)" using wf_U' wf_eqs_zip[OF wf_Fun] by auto
+  then show ?case by (rule 4(1)[OF cond rec])
+qed
