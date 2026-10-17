@@ -462,6 +462,12 @@ next
   finally show ?case .
 qed
 
+lemma fv_eqs_zip_Fun: "length ts1 = length ts2 \<Longrightarrow> fv_eqs (U' @ zip ts1 ts2) = fv_eqs ((Fun f1 ts1, Fun f2 ts2) # U')"
+  by (auto simp add: fv_zip_equal_length)
+
+lemma sapply_eqs_zip: "sapply_eqs \<sigma> (zip ts1 ts2) = zip (map (sapply \<sigma>) ts1) (map (sapply \<sigma>) ts2)"
+  by (induction ts1 ts2 rule: list_induct2') simp_all
+
 lemma fv_eqs_sapply_single: "x \<notin> fv t \<Longrightarrow> fv_eqs (sapply_eqs (Var(x := t)) U') \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
 proof -
   assume "x \<notin> fv t"
@@ -539,7 +545,7 @@ next
   show "(U' @ zip ts1 ts2, (Fun f1 ts1, Fun f2 ts2) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]"
   proof -
     have \<chi>\<^sub>1Eq: "\<chi>\<^sub>1 (U' @ zip ts1 ts2) = \<chi>\<^sub>1 ((Fun f1 ts1, Fun f2 ts2) # U')"
-      by (simp add: \<chi>\<^sub>1_def fv_zip_equal_length[OF \<open>length ts1 = length ts2\<close>] Un_commute)
+      using fv_eqs_zip_Fun[OF equal_length, of U' f1 f2] by (simp add: \<chi>\<^sub>1_def)
     
     have \<chi>\<^sub>2Lth:  "(U' @ zip ts1 ts2, (Fun f1 ts1, Fun f2 ts2) # U') \<in> measures [\<chi>\<^sub>2, \<chi>\<^sub>3]"
     proof(rule measures_less)
@@ -1015,8 +1021,125 @@ next
   qed
 next
   case (3 f ts x U')
-  then show ?case sorry
+  then show ?case by auto
 next
   case (4 f1 ts1 f2 ts2 U')
-  then show ?case sorry
+  have cond: "f1 = f2 \<and> length ts1 = length ts2" using 4(2) by (simp split: if_splits)
+  then have len: "length ts1 = length ts2" by simp
+  have rec: "unify (U' @ zip ts1 ts2) = Some \<sigma>" using 4(2) cond by auto
+  have IH: "fv_eqs (sapply_eqs \<sigma> (U' @ zip ts1 ts2)) \<subseteq> fv_eqs (U' @ zip ts1 ts2) \<and>
+            sdom \<sigma> \<subseteq> fv_eqs (U' @ zip ts1 ts2) \<and>
+            svran \<sigma> \<subseteq> fv_eqs (U' @ zip ts1 ts2)"
+    by (rule 4(1)[OF cond rec])
+
+  have fv_U: "fv_eqs (U' @ zip ts1 ts2) = fv_eqs ((Fun f1 ts1, Fun f2 ts2) # U')"
+    by (rule fv_eqs_zip_Fun[OF len])
+
+  have "fv_eqs (sapply_eqs \<sigma> (U' @ zip ts1 ts2)) = fv_eqs (sapply_eqs \<sigma> U' @ sapply_eqs \<sigma> (zip ts1 ts2))" by simp
+  also have "\<dots> = fv_eqs (sapply_eqs \<sigma> U' @ zip (map (sapply \<sigma>) ts1) (map (sapply \<sigma>) ts2))"
+    by (simp only: sapply_eqs_zip)
+  also have "\<dots> = fv_eqs ((Fun f1 (map (sapply \<sigma>) ts1), Fun f2 (map (sapply \<sigma>) ts2)) # sapply_eqs \<sigma> U')"
+    by (rule fv_eqs_zip_Fun) (simp add: len)
+  finally have fv_\<sigma>U: "fv_eqs (sapply_eqs \<sigma> (U' @ zip ts1 ts2)) = fv_eqs (sapply_eqs \<sigma> ((Fun f1 ts1, Fun f2 ts2) # U'))" by simp
+
+  show ?case using IH by (simp only: fv_U fv_\<sigma>U)
 qed
+
+lemma lemma3_iv:  "unify U = Some \<sigma> \<Longrightarrow> sdom \<sigma> \<inter> svran \<sigma> = {}"
+proof (induction U arbitrary: \<sigma> rule: unify.induct)
+  case 1
+  then show ?case by simp
+next
+  case (2 x t U')
+  let ?U = "(Var x, t) # U'"
+  show ?case 
+  proof (cases "x \<notin> fv t")
+    case x_not_in_fv_t: True
+    have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) = Some \<sigma>" using x_not_in_fv_t "2.prems" by simp
+    from scomp_lifted_some[OF this] obtain \<sigma>' where \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close> and \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by auto
+    have IH: "sdom \<sigma>' \<inter> svran \<sigma>' = {}" by (rule 2(1)[OF x_not_in_fv_t  \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>])
+    have t_neq_x: "Var x \<noteq> t" using x_not_in_fv_t by auto
+    thm lemma3_i_ii_iii[OF \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>]  fv_eqs_sapply_single[OF x_not_in_fv_t]
+    have "svran \<sigma>' \<subseteq> fv_eqs (sapply_eqs (Var(x := t)) U')"
+      using lemma3_i_ii_iii[OF \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>] by auto
+    also have "\<dots> \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
+      by (simp only: fv_eqs_sapply_single[OF x_not_in_fv_t])
+    finally have x_notin: "x \<notin> svran \<sigma>'" using x_not_in_fv_t by auto
+    show ?thesis
+    proof (rule equals0I)
+      fix z
+      assume "z \<in> sdom \<sigma> \<inter> svran \<sigma>"
+      then have z_dom: "z \<in> sdom \<sigma>" and z_ran: "z \<in> svran \<sigma>" by auto
+      have "z \<in> sdom (\<sigma>' \<circ>\<^sub>S Var(x := t))" using \<open>z \<in> sdom \<sigma>\<close> by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
+      then have "z \<in> sdom \<sigma>' \<union> sdom (Var(x := t))" 
+      proof -
+        have "sdom (\<sigma>' \<circ>\<^sub>S Var(x := t)) \<subseteq> sdom \<sigma>' \<union> sdom (Var(x := t))" by (rule sdom_scomp)
+        then have "z \<in> sdom (\<sigma>' \<circ>\<^sub>S Var(x := t)) \<longrightarrow>  z \<in> sdom \<sigma>' \<union> sdom (Var(x := t))" by (rule in_mono)
+        then show \<open>z \<in> sdom \<sigma>' \<union> sdom (Var(x := t))\<close> using \<open>z \<in> sdom (\<sigma>' \<circ>\<^sub>S Var(x := t))\<close> by simp
+      qed
+      then have z_dom_cases: "z \<in> sdom \<sigma>' \<union> {x}" using t_neq_x by auto
+
+      have "z \<in> svran (\<sigma>' \<circ>\<^sub>S Var(x := t))" using \<open>z \<in> svran \<sigma>\<close> by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
+      then have "z \<in> svran \<sigma>' \<union> svran (Var(x := t))" 
+      proof -
+        have "svran (\<sigma>' \<circ>\<^sub>S Var(x := t)) \<subseteq> svran \<sigma>' \<union> svran (Var(x := t))" by (rule svran_scomp)
+        then have "z \<in> svran (\<sigma>' \<circ>\<^sub>S Var(x := t)) \<longrightarrow>  z \<in> svran \<sigma>' \<union> svran (Var(x := t))" by (rule in_mono)
+        then show \<open>z \<in> svran \<sigma>' \<union> svran (Var(x := t))\<close> using \<open>z \<in> svran (\<sigma>' \<circ>\<^sub>S Var(x := t))\<close> by simp
+      qed
+      then have z_ran_cases: "z \<in> svran \<sigma>' \<union> fv t" using t_neq_x by auto
+
+      have z_dom': "z \<in> sdom \<sigma>'"
+      proof (cases "z = x")
+        case True
+        then show ?thesis using True x_notin x_not_in_fv_t z_ran_cases by simp
+      next
+        case False
+        then show ?thesis using z_dom_cases by auto
+      qed
+      obtain y where y_dom: "y \<in> sdom \<sigma>" and z_y: "z \<in> fv (\<sigma> y)"
+        using z_ran svran_def by fast (* TODO *)
+      have z_ran': "z \<in> svran \<sigma>'"
+      proof (cases "y = x")
+        case True
+        then have "z \<in> fv (\<sigma>' \<cdot> t)" using \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> z_y by auto
+        then have "z \<in> fv t - sdom \<sigma>' \<union> svran \<sigma>'" by (rule fv_sapply_sdom_svran)
+        then show ?thesis using z_dom' by auto
+      next
+        case False
+        then have "\<sigma> y = \<sigma>' y" by (simp add: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
+        then have "y \<in> sdom \<sigma>'" using sdom_def z_dom' z_y by fastforce (*TODO*)
+        then show ?thesis using svran_def \<open>\<sigma> y = \<sigma>' y\<close> z_y by fastforce(*TODO*)
+      qed
+      show False using z_dom' z_ran' IH by auto
+    qed
+  next
+    case x_in_fv_t: False
+    then show ?thesis
+    proof (cases "Var x = t")
+      case True
+      have "unify U' = Some \<sigma>" using True 2(3) by auto
+      then show ?thesis using 2(2)[OF x_in_fv_t True] by simp
+    next
+      case False
+      have "unify ?U = None" using x_in_fv_t False by simp
+      then show ?thesis using \<open>unify ?U = Some \<sigma>\<close> by simp
+    qed
+  qed
+next
+  case (3 f ts x U')
+  then show ?case by auto
+next
+  case (4 f1 ts1 f2 ts2 U')
+  thm fv_eqs_zip_Fun
+  have cond: "f1 = f2 \<and> length ts1 = length ts2" using 4(2) by (simp split: if_splits)
+  then have len: "length ts1 = length ts2" by simp
+  have rec: "unify (U' @ zip ts1 ts2) = Some \<sigma>" using 4(2) cond by auto
+  then show ?case using cond rec 4(1) by auto
+qed
+
+lemma lemma3: "unify U = Some \<sigma> \<Longrightarrow> 
+                          fv_eqs (sapply_eqs \<sigma> U) \<subseteq> fv_eqs U \<and> 
+                          sdom \<sigma> \<subseteq> fv_eqs U \<and>
+                          svran \<sigma> \<subseteq> fv_eqs U \<and>
+                          sdom \<sigma> \<inter> svran \<sigma> = {}"
+  using lemma3_i_ii_iii lemma3_iv by blast
