@@ -1143,3 +1143,20 @@ lemma lemma3: "unify U = Some \<sigma> \<Longrightarrow>
                           svran \<sigma> \<subseteq> fv_eqs U \<and>
                           sdom \<sigma> \<inter> svran \<sigma> = {}"
   using lemma3_i_ii_iii lemma3_iv by blast
+
+text \<open>Assignment 4\<close>
+
+text \<open>(a)\<close>
+
+fun wf_term :: "('f \<Rightarrow> nat) \<Rightarrow> ('f,'v) term \<Rightarrow> bool" where
+  "wf_term arity (Var x) = True"
+| "wf_term arity (Fun f ts) = (length ts = arity f \<and> (\<forall>t \<in> set ts. wf_term arity t))"
+
+definition wf_subst :: "('f \<Rightarrow> nat) \<Rightarrow> ('f,'v) subst \<Rightarrow> bool" where
+  "wf_subst arity \<sigma> = (\<forall>x. wf_term arity (\<sigma> x))"
+
+fun wf_eq :: "('f \<Rightarrow> nat) \<Rightarrow> ('f,'v) equation \<Rightarrow> bool" where
+  "wf_eq arity (t1, t2) = (wf_term arity t1 \<and> wf_term arity t2)"
+
+fun wf_eqs :: "('f \<Rightarrow> nat) \<Rightarrow> ('f,'v) equations \<Rightarrow> bool" where
+  "wf_eqs arity es = (\<forall>e \<in> set es. wf_eq arity e)"
