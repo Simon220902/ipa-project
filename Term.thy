@@ -1,0 +1,122 @@
+theory Term
+  imports Main ipa_project
+begin
+text \<open>Assignment 5\<close>
+text \<open>(a)\<close>
+datatype msg
+    = Constant string
+    | Variable string
+    | Hash msg          
+    | Tuple msg msg
+    | Symmetric msg msg
+    | Public msg msg   
+    | Signature msg msg 
+
+text \<open>(b)\<close>
+datatype symbol
+  = Cst string
+  | Hsh
+  | Tup
+  | Sym
+  | Pub
+  | Sig
+
+fun arity :: "symbol \<Rightarrow> nat" where
+  "arity (Cst _) = 0"
+| "arity Hsh = 1"
+| "arity Tup = 2"
+| "arity Sym = 2"
+| "arity Pub = 2"
+| "arity Sig = 2"
+
+text \<open>(c)\<close>
+fun embed :: "msg \<Rightarrow> (symbol, string) term" where
+  "embed (Constant c) = Fun (Cst c) []"
+| "embed (Variable v) = Var v"
+| "embed (Hash m) = Fun Hsh [embed m]"
+| "embed (Tuple m1 m2) = Fun Tup [embed m1, embed m2]"
+| "embed (Symmetric m1 m2) = Fun Sym [embed m1, embed m2]"
+| "embed (Public m1 m2) = Fun Pub [embed m1, embed m2]"
+| "embed (Signature m1 m2) = Fun Sig [embed m1, embed m2]"
+
+fun msg_of_term :: "(symbol, string) term \<Rightarrow> msg" where
+  "msg_of_term (Var v) = Variable v"
+| "msg_of_term (Fun (Cst c) []) = Constant c"
+| "msg_of_term (Fun Hsh [t]) = Hash (msg_of_term t)"
+| "msg_of_term (Fun Tup [t1, t2]) = Tuple (msg_of_term t1) (msg_of_term t2)"
+| "msg_of_term (Fun Sym [t1, t2]) = Symmetric (msg_of_term t1) (msg_of_term t2)"
+| "msg_of_term (Fun Pub [t1, t2]) = Public (msg_of_term t1) (msg_of_term t2)"
+| "msg_of_term (Fun Sig [t1, t2]) = Signature (msg_of_term t1) (msg_of_term t2)"
+
+lemma wf_term_embed [simp]: "wf_term arity (embed msg)" sorry
+lemma msg_of_term_embed [simp]: "msg_of_term (embed msg) = msg" sorry
+lemma embed_msg_of_term [simp]: "wf_term arity t \<Longrightarrow> embed (msg_of_term t) = t" sorry
+
+lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>) " sorry
+lemma msg_of_term_inject: "\<lbrakk>wf_term arity t1 ; wf_term arity t2 \<rbrakk> \<Longrightarrow> msg_of_term t1 = msg_of_term t2 \<longleftrightarrow> t1 = t2" sorry
+
+text \<open>(d)\<close>
+definition fv_msg :: "msg \<Rightarrow> string set" where
+  "fv_msg m = fv (embed m)"
+
+lemma fv_msg_simps [simp]: 
+  "fv_msg (Constant c) = {}"
+  "fv_msg (Variable v) = {v}"
+  "fv_msg (Hash m) = fv_msg m"
+  "fv_msg (Tuple m1 m2) = fv_msg m1 \<union> fv_msg m2"
+  "fv_msg (Symmetric m1 m2) = fv_msg m1 \<union> fv_msg m2"
+  "fv_msg (Public m1 m2) = fv_msg m1 \<union> fv_msg m2"
+  "fv_msg (Signature m1 m2) = fv_msg m1 \<union> fv_msg m2"
+  by (simp_all add: fv_msg_def)
+
+type_synonym subst_msg = "string \<Rightarrow> msg"
+type_synonym equation_msg = "msg \<times> msg"
+type_synonym equations_msg = "equation_msg list"
+
+fun embed_eq :: "equation_msg \<Rightarrow> (symbol, string) equation" where
+  "embed_eq e = (embed (fst e), embed (snd e))"
+
+fun embed_eqs :: "equations_msg \<Rightarrow> (symbol, string) equations" where
+  "embed_eqs es = map embed_eq es"
+
+definition sapply_msg :: "subst_msg \<Rightarrow> msg \<Rightarrow> msg" where
+  "sapply_msg \<sigma> m = msg_of_term (sapply (embed \<circ> \<sigma>) (embed m))"
+
+lemma sapply_msg_simps [simp]:
+  "sapply_msg \<sigma> (Constant c) = Constant c"
+  "sapply_msg \<sigma> (Variable v) = \<sigma> v"
+  "sapply_msg \<sigma> (Hash m) = Hash (sapply_msg \<sigma> m)"
+  "sapply_msg \<sigma> (Tuple m1 m2) = Tuple (sapply_msg \<sigma> m1) (sapply_msg \<sigma> m2)"
+  "sapply_msg \<sigma> (Symmetric m1 m2) = Symmetric (sapply_msg \<sigma> m1) (sapply_msg \<sigma> m2)"
+  "sapply_msg \<sigma> (Public m1 m2) = Public (sapply_msg \<sigma> m1) (sapply_msg \<sigma> m2)"
+  "sapply_msg \<sigma> (Signature m1 m2) = Signature (sapply_msg \<sigma> m1) (sapply_msg \<sigma> m2)"
+  by (simp_all add: sapply_msg_def)
+
+fun sapply_eq_msg :: "subst_msg \<Rightarrow> equation_msg \<Rightarrow> equation_msg" where
+  "sapply_eq_msg \<sigma> e = (sapply_msg \<sigma> (fst e), sapply_msg \<sigma> (snd e))"
+
+fun sapply_eqs_msg :: "subst_msg \<Rightarrow> equations_msg \<Rightarrow> equations_msg" where
+  "sapply_eqs_msg \<sigma> es = map (sapply_eq_msg \<sigma>) es"
+
+(*Maybe scomp should be done the same way as the others*)
+fun scomp_msg ::  "subst_msg \<Rightarrow> subst_msg \<Rightarrow> subst_msg" where
+  "scomp_msg \<sigma> \<tau> = (\<lambda> x. sapply_msg \<sigma> (\<tau> x))"
+
+fun scomp_lifted_msg :: "subst_msg option \<Rightarrow> subst_msg \<Rightarrow> subst_msg option" where
+  "scomp_lifted_msg None \<tau> = None"
+| "scomp_lifted_msg (Some \<sigma>) \<tau> = Some (scomp_msg \<sigma> \<tau>)"
+
+definition unifies_msg :: "subst_msg \<Rightarrow> equation_msg \<Rightarrow> bool" where
+  "unifies_msg \<sigma> e = unifies (embed \<circ> \<sigma>) (embed_eq e)"
+
+lemma unifies_msg_simps:
+  "unifies_msg \<sigma> e \<longleftrightarrow> (sapply_msg \<sigma> (fst e) = sapply_msg \<sigma> (snd e))"
+  by (simp add: unifies_def unifies_msg_def sapply_msg_def msg_of_term_inject wf_term_sapply)
+
+(* We might need to transfer some helper theorems about unify*)
+definition unify_msg :: "equations_msg \<Rightarrow> subst_msg option" where
+  "unify_msg U = map_option  (\<lambda> \<sigma>. msg_of_term \<circ> \<sigma>) (unify (embed_eqs U))"
+
+text\<open>(e)\<close>
+
+end
