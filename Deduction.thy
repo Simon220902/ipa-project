@@ -71,25 +71,25 @@ lemma lemma6: "\<tau> \<in> sol (sapply_constraints \<sigma> cs) \<Longrightarro
 text\<open>(c)\<close>
 inductive rer1 :: "constraint \<Rightarrow> subst \<Rightarrow> constraints \<Rightarrow> bool" ( "(_)/ \<leadsto>\<^sub>1[_]/ (_)" [64,64,64]63) where
   (* Unification rule *)
-  Unifl: "\<lbrakk>t \<notin> fv_constraint c; u \<in> set (M@A); unify_msg [(V t, u)] = Some \<sigma>\<rbrakk> \<Longrightarrow> (M|A\<Zrres>V t) \<leadsto>\<^sub>1[\<sigma>] []"
+  Unifl: "\<lbrakk>(\<forall>x. t \<noteq> V x); u \<in> set (M@A); unify_msg [(t, u)] = Some \<sigma>\<rbrakk> \<Longrightarrow> (M|A\<Zrres>t) \<leadsto>\<^sub>1[\<sigma>] []"
   (* Composition rule(s) *)
 | Hashl: "(M | A \<Zrres> h(t)) \<leadsto>\<^sub>1[Variable] [(M | A \<Zrres> t)]"
 | Tuplel: "(M | A \<Zrres> \<langle>t1, t2\<rangle>) \<leadsto>\<^sub>1[Variable] [(M | A \<Zrres> t1), (M | A \<Zrres> t2)]"
 | Symmetricl: "(M | A \<Zrres> \<lbrace>t1\<rbrace>t2) \<leadsto>\<^sub>1[Variable] [(M | A \<Zrres> t1), (M | A \<Zrres> t2)]"
 | Publicl: "(M | A \<Zrres> \<lparr>t1\<rparr>t2) \<leadsto>\<^sub>1[Variable] [(M | A \<Zrres> t1), (M | A \<Zrres> t2)]"
-| Signaturel: "(M | A \<Zrres> \<bbar>t1\<bbar>\<iota>) \<leadsto>\<^sub>1[Variable] [(M | A \<Zrres> t1), (M | A \<Zrres> \<iota>)]"
+| Signaturel: "(M | A \<Zrres> \<bbar>t\<bbar>\<iota>) \<leadsto>\<^sub>1[Variable] [(M | A \<Zrres> t), (M | A \<Zrres> \<iota>)]"
   (* Analysis rules *)
-| Projl: "((\<langle>u, v\<rangle>#M)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#v#M)|(\<langle>u, v\<rangle>#A)\<Zrres>t)]"
-| Sdecl: "((\<lbrace>u\<rbrace>k#M)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M)|(\<lbrace>u\<rbrace>k#A)\<Zrres>t), (M|(\<lbrace>u\<rbrace>k#A)\<Zrres>k)]"
-| Adecl: "((\<lparr>u\<rparr>\<iota>#M)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M)|(\<lparr>u\<rparr>\<iota>#A)\<Zrres>t)]"
-| Ksub:  "((\<lparr>u\<rparr>(V x)#M)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable(x:= \<iota>)] [sapply_constraint (Variable(x:= \<iota>)) ((\<lparr>u\<rparr>(V x)#M)|A\<Zrres>t)]"
+| Projl: "((M1 @ \<langle>u, v\<rangle> # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#v#M1@M2)|(\<langle>u, v\<rangle>#A)\<Zrres>t)]"
+| Sdecl: "((M1 @ \<lbrace>u\<rbrace>k # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>t), ((M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>k)]"
+| Adecl: "((M1 @ \<lparr>u\<rparr>\<iota> # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lparr>u\<rparr>\<iota>#A)\<Zrres>t)]"
+| Ksub:  "((M1 @ \<lparr>u\<rparr>(V x) # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable(x:= \<iota>)] [sapply_constraint (Variable(x:= \<iota>)) ((\<lparr>u\<rparr>(V x)#M1 @ M2)|A\<Zrres>t)]"
 
 inductive rer :: "constraints \<Rightarrow> subst \<Rightarrow> constraints \<Rightarrow> bool" ("_/ \<leadsto>[_]/ _" [73,73,73]72) where
-  Context: "\<lbrakk>c \<leadsto>\<^sub>1[\<sigma>] cs\<rbrakk> \<Longrightarrow> (c#cs') \<leadsto>[\<sigma>] (cs @ (sapply_constraints \<sigma> cs'))"
+  Context: "\<lbrakk>c \<leadsto>\<^sub>1[\<sigma>] cs\<rbrakk> \<Longrightarrow> (cs1 @ c # cs2)  \<leadsto>[\<sigma>]  (cs @ sapply_constraints \<sigma> (cs1 @ cs2))"
 
 inductive rer_star :: "constraints \<Rightarrow> subst \<Rightarrow> constraints \<Rightarrow> bool" ("_/ \<leadsto>*[_]/ _" [73,73,73]72) where
   i: "cs \<leadsto>*[Variable] cs"
-| ii: "\<lbrakk>\<exists> cs''. cs \<leadsto>[\<sigma>] cs'' \<and> cs'' \<leadsto>*[\<tau>] cs'\<rbrakk> \<Longrightarrow> cs \<leadsto>*[scomp_msg \<tau> \<sigma>] cs'"
+| ii: "\<lbrakk>cs \<leadsto>[\<sigma>] cs'';  cs'' \<leadsto>*[\<tau>] cs'\<rbrakk> \<Longrightarrow> cs \<leadsto>*[scomp_msg \<tau> \<sigma>] cs'"
 
 text\<open>(d)\<close>
 fun is_simple_constraint :: "constraint \<Rightarrow> bool" where
@@ -104,16 +104,53 @@ definition red :: "constraints \<Rightarrow> subst set" where
 
 text\<open>Assignment 8\<close>
 text\<open>(a)\<close>
-text\<open>(b)\<close>
+lemma lemma7: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> \<tau> \<in> sol cs \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol [c]" sorry
 
-text\<open>Assignment 9\<close>
-text\<open>(a)\<close>
-text\<open>(b)\<close>
-text\<open>(c)\<close>
-text\<open>(d)\<close>
+lemma lemma8: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> \<tau> \<in> sol cs' \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
 
-text\<open>Assignment 10\<close>
-text\<open>(a)\<close>
+lemma lemma9: "cs \<leadsto>*[\<sigma>] cs' \<Longrightarrow> is_simple cs'\<Longrightarrow> \<tau> \<in> sol cs' \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
+
+(* Soundness *)
+lemma theorem4: "red cs \<subseteq> sol cs" sorry
+
 text\<open>(b)\<close>
+fun \<theta> :: "msg \<Rightarrow> nat" where
+  "\<theta> (h(t)) =  \<theta> t + 1"
+| "\<theta> (\<langle>t1, t2\<rangle>) = \<theta> t1 + \<theta> t2 + 1"
+| "\<theta> (\<lbrace>t1\<rbrace>t2)  = \<theta> t1 + \<theta> t2 + 1"
+| "\<theta> (\<lparr>t1\<rparr>t2)  = \<theta> t1 + \<theta> t2 + 1"
+| "\<theta> (\<bbar>t\<bbar>\<iota>)    = \<theta> t + \<theta> \<iota> + 1"
+| "\<theta> _ = 1"
+
+fun \<X> ::  "msg \<Rightarrow> nat" where
+  "\<X> (h(t)) =  \<X> t + 1"
+| "\<X> (\<langle>t, u\<rangle>) = \<X> t * \<X> u + 1"
+| "\<X> (\<lbrace>t\<rbrace>k)  = \<X> t + \<theta> k + 1"
+| "\<X> (\<lparr>t\<rparr>k)  = \<X> t + 1"
+| "\<X> (\<bbar>t\<bbar>k)    = \<X> t + 1"
+| "\<X> _ = 1"
+
+fun \<X>s :: "msg list \<Rightarrow> nat" where
+  "\<X>s M = prod_list (map \<X> M)"
+
+fun w :: "constraint \<Rightarrow> nat" where
+  "w (M |_ \<Zrres> t) = \<X>s M * \<theta> t"
+
+fun \<eta>\<^sub>1 :: "constraints \<Rightarrow> nat" where
+  "\<eta>\<^sub>1 cs =  card (fv_constraints cs)"
+
+fun \<eta>\<^sub>2 :: "constraints \<Rightarrow> nat" where
+  "\<eta>\<^sub>2 cs = sum_list (map w cs)"
+
+lemma lemma10: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> fv_constraints (cs @ (sapply_constraints \<sigma> cs')) \<subseteq> fv_constraints (c # cs')" sorry
+lemma lemma11: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> \<sigma> \<noteq> Variable \<Longrightarrow> fv_constraints (cs @ sapply_constraints \<sigma> cs') \<noteq> fv_constraints (c # cs')" sorry
+lemma lemma12: "c \<leadsto>\<^sub>1[Variable] cs \<Longrightarrow> \<eta>\<^sub>2 cs < w c" sorry
+
+(* Termination *)
+lemma rer_measures: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> (cs', cs) \<in> measures [\<eta>\<^sub>1, \<eta>\<^sub>2]"
+  sorry  (* Lemmas 10–12: \<sigma> \<noteq> Var gives \<eta>1 strictly smaller; \<sigma> = Var gives \<eta>\<^sub>1 \<le> and \<eta>\<^sub>2 < *)
+
+lemma theorem5: "wf {(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}"
+  by (rule wf_subset[OF wf_measures]) (auto intro: rer_measures)
 
 end
