@@ -4,13 +4,13 @@ begin
 text \<open>Assignment 5\<close>
 text \<open>(a)\<close>
 datatype msg
-    = Constant string
-    | Variable string
-    | Hash msg          
-    | Tuple msg msg
-    | Symmetric msg msg
-    | Public msg msg   
-    | Signature msg msg 
+    = Constant string     ("C _" [74]74)
+    | Variable string     ("V _" [74]74)
+    | Hash msg            ("h(_)" [74]74)
+    | Tuple msg msg       ("\<langle>_/, _\<rangle>" [74, 74]74)
+    | Symmetric msg msg   ("\<lbrace>_\<rbrace>_" [74, 74]74)
+    | Public msg msg      ("\<lparr>_\<rparr>_" [74, 74]74)
+    | Signature msg msg   ("\<bbar>_\<bbar>_" [74, 74]74)
 
 text \<open>(b)\<close>
 datatype symbol
