@@ -40,6 +40,9 @@ fun exec_rer :: "constraints \<Rightarrow> (constraints \<times> subst) list" wh
   "exec_rer in_cs = [(cs@(sapply_constraints \<sigma> (xs@ys)), \<sigma>). (xs, y, ys) \<leftarrow> splits in_cs, (cs, \<sigma>) \<leftarrow> exec_rer1 y]"
 
 text\<open>(b)\<close>
+(*
+
+(* The naive implementation took forever, instead of finding all, we inspect one at a time until we have found a solution*)
 function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
   "search cs = (if is_simple cs
                 then Some (cs, Variable)
@@ -52,15 +55,31 @@ termination search
   (* goal 1: wf, which is Theorem 5;
      goal 2: needs  (cs'', \<sigma>) \<in> set (exec_rer cs) \<Longrightarrow> cs ⇝[\<sigma>] cs''  (soundness of 9a) *)
   sorry
+*)
+fun find_map :: "('a \<Rightarrow> 'b option) \<Rightarrow> 'a list \<Rightarrow> 'b option" where
+  "find_map f [] = None"
+| "find_map f (x # xs) = (case f x of Some y \<Rightarrow> Some y | None \<Rightarrow> find_map f xs)"
+
+lemma find_map_cong [fundef_cong]:
+  "xs = ys \<Longrightarrow> (\<And>x. x \<in> set ys \<Longrightarrow> f x = g x) \<Longrightarrow> find_map f xs = find_map g ys"
+  sorry
+
+function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
+  "search cs = (if is_simple cs then Some (cs, Variable)
+                else find_map (\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs''))
+                              (exec_rer cs))"
+  by pat_completeness auto
+termination sorry
+
 
 text\<open>(c)\<close>
-
-
 (* Constants *)
 abbreviation a :: msg where \<open>a \<equiv> C ''a''\<close>
 abbreviation b :: msg where \<open>b \<equiv> C ''b''\<close>
 abbreviation k0 :: msg where \<open>k0 \<equiv> C ''k0''\<close>
 abbreviation m1 :: msg where \<open>m1 \<equiv> C ''m1''\<close>
+abbreviation na0 :: msg where \<open>na0 \<equiv> C ''na0''\<close>
+abbreviation nb1 :: msg where \<open>nb1 \<equiv> C ''nb1''\<close>
 
 (* Variables *)
 
@@ -68,10 +87,15 @@ abbreviation A0 :: msg where \<open>A0 \<equiv> V ''A0''\<close>
 abbreviation B0 :: msg where \<open>B0 \<equiv> V ''B0''\<close>
 abbreviation K1 :: msg where \<open>K1 \<equiv> V ''K1''\<close>
 abbreviation Z0 :: msg where \<open>Z0 \<equiv> V ''Z0''\<close>
+abbreviation NA1 :: msg where \<open>NA1 \<equiv> V ''NA1''\<close>
+abbreviation NB0 :: msg where \<open>NB0 \<equiv> V ''NB0''\<close>
 
 abbreviation abi :: "msg list" where \<open>abi \<equiv> [a, b, \<iota>]\<close>
 abbreviation pub_k0 :: msg where \<open>pub_k0 \<equiv> \<lparr>\<langle>k0, \<bbar>k0\<bbar>A0\<rangle>\<rparr>B0\<close>
 abbreviation sym_m1 :: msg where \<open>sym_m1 \<equiv> \<lbrace>m1\<rbrace>K1\<close>
+abbreviation pub_na0 :: msg where \<open>pub_na0 \<equiv> \<lparr>\<langle>na0, A0\<rangle>\<rparr>B0\<close>
+abbreviation pub_NA1 :: msg where \<open>pub_NA1 \<equiv> \<lparr>\<langle>NA1, nb1\<rangle>\<rparr>a\<close>
+abbreviation pub_NB0 :: msg where \<open>pub_NB0 \<equiv> \<lparr>NB0\<rparr>B0\<close>
 
 (* Key transport protocol*)
 abbreviation ktp1_c :: constraint where \<open>ktp1_c \<equiv> (abi | [] \<Zrres> \<langle>A0, B0\<rangle>)\<close>
@@ -79,19 +103,23 @@ abbreviation ktp2_c :: constraint where \<open>ktp2_c \<equiv> ((pub_k0 # abi) |
 abbreviation ktp3_c :: constraint where \<open>ktp3_c \<equiv> ((sym_m1 # pub_k0 # abi) | [] \<Zrres>\<lbrace>Z0\<rbrace>k0)\<close>
 abbreviation ktp4_c :: constraint where \<open>ktp4_c \<equiv> ((sym_m1 # pub_k0 # abi) | [] \<Zrres>\<langle>K1, m1\<rangle>)\<close>
 
+(* NSPK protocol*)
+abbreviation nspk1_c :: constraint where \<open>nspk1_c \<equiv> (abi | [] \<Zrres> \<langle>A0, B0\<rangle>)\<close>
+abbreviation nspk2_c :: constraint where \<open>nspk2_c \<equiv> ((pub_na0 # abi) | [] \<Zrres> \<lparr>\<langle>NA1, a\<rangle>\<rparr>b)\<close>
+abbreviation nspk3_c :: constraint where \<open>nspk3_c \<equiv> ((pub_NA1 # pub_na0 # abi) | [] \<Zrres> \<lparr>\<langle>na0, NB0\<rangle>\<rparr>A0)\<close>
+abbreviation nspk4_c :: constraint where \<open>nspk4_c \<equiv> ((pub_NB0 # pub_NA1 # pub_na0 # abi) | [] \<Zrres> \<lparr>nb1\<rparr>b)\<close>
+abbreviation nspk5_c :: constraint where \<open>nspk5_c \<equiv> ((pub_NB0 # pub_NA1 # pub_na0 # abi) | [] \<Zrres> \<langle>NA1, nb1\<rangle>)\<close>
 
+fun final_\<sigma> :: "constraints \<Rightarrow> ((string \<times> msg) set) option" where
+  "final_\<sigma> cs =  map_option (\<lambda> (_, \<sigma>). {(x, \<sigma> x) | x. x \<in> fv_constraints cs}) (search cs)"
 
-value "search [ktp1_c,ktp2_c,ktp3_c,ktp4_c]"
-
-abbreviation  :: msg where \<open>a \<equiv> C ''a''\<close>
-
-
-
-abbreviation \<iota> :: msg where \<open>\<iota> \<equiv> Constant ''i''\<close>
-abbreviation \<iota> :: msg where \<open>\<iota> \<equiv> Constant ''i''\<close>
+value "let ktp = [ktp1_c,ktp2_c,ktp3_c,ktp4_c] in final_\<sigma> ktp"
+value "let nspk = [nspk1_c,nspk2_c,nspk3_c,nspk4_c,nspk5_c] in final_\<sigma> nspk"
 
 text\<open>Assignment 10\<close>
 text\<open>(a)\<close>
-text\<open>(b)\<close>
+lemma exec_soundness: "search cs = Some (cs', \<sigma>) \<Longrightarrow> cs \<leadsto>*[\<sigma>] cs' \<and> is_simple cs'" sorry
 
+text\<open>(b)\<close>
+lemma exec_completeness: "cs \<leadsto>*[\<sigma>] cs' \<Longrightarrow> is_simple cs' \<Longrightarrow> search cs = Some (cs', \<sigma>)" sorry
 end
