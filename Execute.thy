@@ -23,12 +23,6 @@ fun exec_composition :: "constraint \<Rightarrow> (constraints \<times> subst) l
 | "exec_composition (M | A \<Zrres> \<bbar>t\<bbar>\<iota>) = [([M | A \<Zrres> t, M | A \<Zrres> \<iota>], Variable)]"
 | "exec_composition _ = []"
 
-
-(*  (* Analysis rules *)
-| Projl: "((M1 @ \<langle>u, v\<rangle> # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#v#M1@M2)|(\<langle>u, v\<rangle>#A)\<Zrres>t)]"
-| Sdecl: "((M1 @ \<lbrace>u\<rbrace>k # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>t), ((M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>k)]"
-| Adecl: "((M1 @ \<lparr>u\<rparr>\<iota> # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lparr>u\<rparr>\<iota>#A)\<Zrres>t)]"
-| Ksub:  "((M1 @ \<lparr>u\<rparr>(V x) # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable(x:= \<iota>)] [sapply_constraint (Variable(x:= \<iota>)) ((\<lparr>u\<rparr>(V x)#M1 @ M2)|A\<Zrres>t)]"*)
 fun exec_analysis_rule :: "msg list \<Rightarrow> msg \<Rightarrow> msg list \<Rightarrow> msg list \<Rightarrow> msg \<Rightarrow> (constraints \<times> subst) list" where
   "exec_analysis_rule M1 (\<langle>u, v\<rangle>) M2 A t = [([(u#v#M1@M2) | (\<langle>u,v\<rangle>#A)\<Zrres>t], Variable)]"
 | "exec_analysis_rule M1 (\<lbrace>u\<rbrace>k) M2 A t = [([((u#M1@M2) | (\<lbrace>u\<rbrace>k#A)\<Zrres>t), ((M1@M2) | (\<lbrace>u\<rbrace>k#A)\<Zrres>k)], Variable)]"
@@ -36,17 +30,15 @@ fun exec_analysis_rule :: "msg list \<Rightarrow> msg \<Rightarrow> msg list \<R
 | "exec_analysis_rule M1 (\<lparr>u\<rparr>(V x)) M2 A t = [([sapply_constraint (Variable(x:= \<iota>)) ((\<lparr>u\<rparr>(V x)#M1 @ M2) | A\<Zrres>t)], Variable(x := \<iota>))]"
 | "exec_analysis_rule _ _ _ _ _  = []"
 
-fun exec_analysis_rules :: "constraints \<Rightarrow> (constraints \<times> subst) list" where
-  "exec_analysis_rules cs = [(cs', \<sigma>). (M | A \<Zrres> t) \<leftarrow> cs, (M1, t', M2) \<leftarrow> splits M, (cs', \<sigma>) \<leftarrow> exec_analysis_rule M1 t' M2 A t]"
+fun exec_analysis_rules :: "constraint \<Rightarrow> (constraints \<times> subst) list" where
+  "exec_analysis_rules (M | A \<Zrres> t) = [(cs', \<sigma>). (M1, t', M2) \<leftarrow> splits M, (cs', \<sigma>) \<leftarrow> exec_analysis_rule M1 t' M2 A t]"
 
-(* \<langle>vc, vd\<rangle> \<lbrace>vc\<rbrace>vd*)
 fun exec_rer1 :: "constraint \<Rightarrow> (constraints \<times> subst) list" where
-  "exec_rer1 c = undefined"
+  "exec_rer1 c = exec_Unifl c @ exec_composition c  @ exec_analysis_rules c"
 
 fun exec_rer :: "constraints \<Rightarrow> (constraints \<times> subst) list" where
   "exec_rer in_cs = [(cs@(sapply_constraints \<sigma> (xs@ys)), \<sigma>). (xs, y, ys) \<leftarrow> splits in_cs, (cs, \<sigma>) \<leftarrow> exec_rer1 y]"
 
-term fold
 text\<open>(b)\<close>
 text\<open>(c)\<close>
 text\<open>(d)\<close>
