@@ -58,12 +58,51 @@ fun msg_of_term :: "(symbol, string) term \<Rightarrow> msg" where
 | "msg_of_term (Fun Pub [t1, t2]) = Public (msg_of_term t1) (msg_of_term t2)"
 | "msg_of_term (Fun Sig [t1, t2]) = Signature (msg_of_term t1) (msg_of_term t2)"
 
-lemma wf_term_embed [simp]: "wf_term arity (embed msg)" sorry
-lemma msg_of_term_embed [simp]: "msg_of_term (embed msg) = msg" sorry
-lemma embed_msg_of_term [simp]: "wf_term arity t \<Longrightarrow> embed (msg_of_term t) = t" sorry
+lemma wf_term_embed [simp]: "wf_term arity (embed msg)" by (induction msg) simp_all
 
-lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>) " sorry
-lemma msg_of_term_inject: "\<lbrakk>wf_term arity t1 ; wf_term arity t2 \<rbrakk> \<Longrightarrow> msg_of_term t1 = msg_of_term t2 \<longleftrightarrow> t1 = t2" sorry
+lemma msg_of_term_embed [simp]: "msg_of_term (embed msg) = msg" by (induction msg) simp_all
+
+lemma embed_msg_of_term [simp]: "wf_term arity t \<Longrightarrow> embed (msg_of_term t) = t" 
+proof (induction t)
+  case (Var x)
+  then show ?case by simp
+next
+  case (Fun f ts)
+  then show ?case 
+  proof (cases f)
+    case (Cst x1)
+    then show ?thesis using Fun.prems by auto
+  next
+    case Hsh
+    from Fun.prems obtain t1 where "ts = [t1]"
+      by (metis Hsh One_nat_def arity.simps(2) length_0_conv length_Suc_conv wf_term.simps(2))
+    then show ?thesis using Fun.IH Fun.prems Hsh by auto
+  next
+    case Tup
+    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
+      by (metis Tup arity.simps(3,5) embed.simps(6) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then show ?thesis using Fun.IH Fun.prems Tup by auto
+  next
+    case Sym
+    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
+      by (metis Sym embed.simps(5) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then show ?thesis using Fun.IH Fun.prems Sym by auto
+  next
+    case Pub
+    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
+      by (metis Pub embed.simps(6) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then show ?thesis using Fun.IH Fun.prems Pub by auto
+  next
+    case Sig
+    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
+      by (metis Sig embed.simps(7) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then show ?thesis using Fun.IH Fun.prems Sig by auto
+  qed
+qed
+
+lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>)" by (simp add: wf_subst_def)
+lemma msg_of_term_inject: "\<lbrakk>wf_term arity t1 ; wf_term arity t2 \<rbrakk> \<Longrightarrow> msg_of_term t1 = msg_of_term t2 \<longleftrightarrow> t1 = t2"
+  using embed_msg_of_term by fastforce
 
 text \<open>(d)\<close>
 definition fv_msg :: "msg \<Rightarrow> string set" where
@@ -128,7 +167,13 @@ definition unify_msg :: "equations_msg \<Rightarrow> subst_msg option" where
 
 text\<open>(e)\<close>
 lemma i_msg: "unify_msg eqs = Some \<sigma> \<Longrightarrow> unifiess_msg \<sigma> eqs"
-  sorry
+proof -
+  assume "unify_msg eqs = Some \<sigma>"
+  from \<open>unify_msg eqs = Some \<sigma>\<close> obtain \<sigma>' where "unify (embed_eqs eqs) = Some \<sigma>'" and "\<sigma> = msg_of_term \<circ> \<sigma>'" using unify_msg_def by auto
+  have "wf_eqs arity (embed_eqs eqs)" by auto
+  thm i[OF \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close>] wf_subst_unify[OF \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close> \<open>wf_eqs arity (embed_eqs eqs)\<close>] 
+  then show ?thesis sorry
+qed
 
 text\<open>(f)\<close>
 definition sdom_msg :: "subst_msg \<Rightarrow> string set" where
