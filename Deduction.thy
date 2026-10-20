@@ -30,11 +30,106 @@ text\<open>(b)\<close>
 lemma deduce_weaken:
   assumes "G \<turnstile> t" and "G \<subseteq> H "
   shows "H \<turnstile> t"
-  sorry
+  using assms
+proof(induction G t rule: deduce.induct)
+  case (Ax u T)
+  have "u \<in> H" using \<open>u \<in> T\<close> and \<open>T \<subseteq> H\<close> by auto
+  then show ?case by (rule deduce.Ax)
+next
+  case (HashI T t)
+  then have "H \<turnstile> t" by auto
+  then show ?case by (rule deduce.HashI)
+next
+  case (TupleI T t1 t2)
+  then have "H \<turnstile> t1" and "H \<turnstile> t2" by auto
+  then show ?case by (rule deduce.TupleI)
+next
+  case (SymmetricI T t1 t2)
+  then have "H \<turnstile> t1" and "H \<turnstile> t2" by auto
+  then show ?case by (rule deduce.SymmetricI)
+next
+  case (PublicI T t1 t2)
+  then have "H \<turnstile> t1" and "H \<turnstile> t2" by auto
+  then show ?case by (rule deduce.PublicI)
+next
+  case (SignatureI T t)
+  then have "H \<turnstile> t" by auto
+  then show ?case by (rule deduce.SignatureI)
+next
+  case (Proj1 T t1 t2)
+  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
+  then show ?case by (rule deduce.Proj1)
+next
+  case (Proj2 T t1 t2)
+  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
+  then show ?case by (rule deduce.Proj2)
+next
+  case (Sdec T t k)
+  then have "H \<turnstile> \<lbrace>t\<rbrace>k" and "H \<turnstile> k" by auto
+  then show ?case by (rule deduce.Sdec)
+next
+  case (Adec T t)
+  then have "H \<turnstile> \<lparr>t\<rparr>\<iota>"  by auto
+  then show ?case by (rule deduce.Adec)
+qed
+
+
+
 lemma deduce_cut:
   assumes "insert t H \<turnstile> u " and "H \<turnstile> t"
   shows "H \<turnstile> u "
-  sorry
+  using assms
+
+proof(induction "insert t H" u rule: deduce.induct)
+  case (Ax u)
+    thm insertE Ax insertE[OF Ax(1)]
+    show ?case
+    proof(rule insertE[OF Ax(1)])
+      assume "u = t"
+      then have "H \<turnstile> u" using \<open>H \<turnstile> t\<close> by simp
+      then show ?thesis .
+    next
+      assume "u \<in> H"
+      then have "H \<turnstile> u" by (rule deduce.Ax)
+      then show ?thesis .
+    qed
+next
+  case (HashI t)
+  then have "H \<turnstile> t" by auto
+  then show ?case by (rule deduce.HashI)
+next
+  case (TupleI t1 t2)
+  then have "H \<turnstile> t1" and "H \<turnstile> t2"by auto
+  then show ?case by (rule deduce.TupleI)
+next
+  case (SymmetricI t1 t2)
+  then have "H \<turnstile> t1" and "H \<turnstile> t2"by auto
+  then show ?case by (rule deduce.SymmetricI)
+next
+  case (PublicI t1 t2)
+  then have "H \<turnstile> t1" and "H \<turnstile> t2"by auto
+  then show ?case by (rule deduce.PublicI)
+next
+  case (SignatureI t)
+  then have "H \<turnstile> t" by auto
+  then show ?case by (rule deduce.SignatureI)
+next
+  case (Proj1 t1 t2)
+  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
+  then show ?case by (rule deduce.Proj1)
+next
+  case (Proj2 t1 t2)
+  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
+  then show ?case by (rule deduce.Proj2)
+next
+  case (Sdec t k)
+  then have "H \<turnstile> \<lbrace>t\<rbrace>k" and "H \<turnstile> k" by auto
+  then show ?case by (rule deduce.Sdec)
+next
+  case (Adec t)
+  then have "H \<turnstile>  \<lparr>t\<rparr>\<iota>" by auto
+  then show ?case by (rule deduce.Adec)
+qed
 
 text\<open>Assignment 7\<close>
 datatype constraint =
