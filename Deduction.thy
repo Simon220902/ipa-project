@@ -401,6 +401,19 @@ fun \<eta>\<^sub>1 :: "constraints \<Rightarrow> nat" where
 fun \<eta>\<^sub>2 :: "constraints \<Rightarrow> nat" where
   "\<eta>\<^sub>2 cs = sum_list (map w cs)"
 
+lemma \<theta>_pos: "0 < \<theta> t" by (cases t rule: \<theta>.cases) auto
+lemma \<X>_pos: "0 < \<X> t" by (cases t rule: \<X>.cases) auto
+lemma \<X>s_pos: "0 < \<X>s M"
+proof (induction M)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a M)
+  then show ?case using \<X>_pos by simp
+qed
+
+lemma \<X>s_middle: "\<X>s (M1 @ m # M2) = \<X> m * \<X>s (M1 @ M2)" by (simp add: mult_ac)
+
 lemma fv_sapply_sdom_svran_constraint_subset:
   "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
   proof (cases c)
@@ -540,7 +553,56 @@ next
   then show ?thesis using old by auto
 qed
 
-lemma lemma12: "c \<leadsto>\<^sub>1[Variable] cs \<Longrightarrow> \<eta>\<^sub>2 cs < w c" sorry
+lemma lemma12:
+  assumes "c \<leadsto>\<^sub>1[Variable] cs"
+  shows "\<eta>\<^sub>2 cs < w c"
+  using assms
+proof(cases rule: rer1.cases)
+  case (Unifl t u M A)
+  have "0 < w c" using \<X>s_pos \<theta>_pos Unifl(1) by auto
+  moreover have "\<eta>\<^sub>2 cs = 0" using Unifl by simp
+  ultimately show ?thesis by presburger
+next
+  case (Hashl M A t)
+  then show ?thesis sorry
+next
+  case (Tuplel M A t1 t2)
+  then show ?thesis sorry
+next
+  case (Symmetricl M A t1 t2)
+  then show ?thesis sorry
+next
+  case (Publicl M A t1 t2)
+  then show ?thesis sorry
+next
+  case (Signaturel M A t)
+  then show ?thesis sorry
+next
+  case (Projl M1 u v M2 A t)
+  let ?K = "\<X>s (M1 @ M2) * \<theta> t"
+
+  have "\<eta>\<^sub>2 cs = w ((u # v # M1 @ M2) | (\<langle>u, v\<rangle> # A) \<Zrres> t)" using Projl(2) by simp
+  also have "\<dots> = \<X>s (u # v # M1 @ M2) * \<theta> t" by simp
+  also have "\<dots> = \<X> u * \<X> v * ?K" by auto
+  finally have \<eta>\<^sub>2_fact: "\<eta>\<^sub>2 cs = \<X> u * \<X> v * ?K" .
+
+  have "w c = \<X>s (M1 @ \<langle>u, v\<rangle> # M2) * \<theta> t" using Projl(1) by simp
+  also have "\<dots> = \<X> (\<langle>u, v\<rangle>) * ?K" by (simp only: \<X>s_middle)
+  finally have w_fact: "w c = \<X> (\<langle>u, v\<rangle>) * ?K" .
+
+  have "0 < ?K" using \<X>s_pos \<theta>_pos by simp
+  
+  then show ?thesis using \<eta>\<^sub>2_fact w_fact by simp
+next
+  case (Sdecl M1 u k M2 A t)
+  then show ?thesis sorry
+next
+  case (Adecl M1 u M2 A t)
+  then show ?thesis sorry
+next
+  case (Ksub M1 u x M2 A t)
+  then show ?thesis sorry
+qed
 
 (* Termination *)
 lemma rer_measures: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> (cs', cs) \<in> measures [\<eta>\<^sub>1, \<eta>\<^sub>2]"
