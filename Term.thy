@@ -111,8 +111,14 @@ lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>)"
 lemma msg_of_term_inject: "\<lbrakk>wf_term arity t1 ; wf_term arity t2 \<rbrakk> \<Longrightarrow> msg_of_term t1 = msg_of_term t2 \<longleftrightarrow> t1 = t2"
   using embed_msg_of_term by fastforce
 
-lemma msg_of_term_embed_id: "msg_of_term \<circ> (embed \<circ> \<sigma>) = \<sigma>"
+lemma msg_of_term_embed_id[simp]: "msg_of_term \<circ> embed = id"
   by (rule ext) simp
+
+lemma msg_of_term_eq_embed_eq_id[simp]: "msg_of_term_eq \<circ> embed_eq = id"
+  by (rule ext) simp
+
+lemma msg_of_term_eqs_embed_eqs_id[simp]: "msg_of_term_eqs \<circ> embed_eqs = id"
+  using msg_of_term_eq_embed_eq_id by auto
 
 lemma embed_msg_of_term_id: "wf_subst arity \<sigma> \<Longrightarrow> embed \<circ> (msg_of_term \<circ> \<sigma>) = \<sigma>"
   by (rule ext) (simp add: wf_subst_def)
@@ -227,16 +233,22 @@ definition unify_msg :: "equations_msg \<Rightarrow> subst_msg option" where
 
 text\<open>(e)\<close>
 
+lemma unify_msg_embed: "unify_msg U = Some \<sigma> \<Longrightarrow> unify (embed_eqs U) = Some (embed \<circ> \<sigma>)"
+proof -
+  assume "unify_msg U = Some \<sigma>"
+  from \<open>unify_msg U = Some \<sigma>\<close> obtain \<sigma>' where "unify (embed_eqs U) = Some \<sigma>'" and "\<sigma> = msg_of_term \<circ> \<sigma>'" using unify_msg_def by auto
+  have "wf_eqs arity (embed_eqs U)" by auto
+  then have "wf_subst arity \<sigma>'" by (rule wf_subst_unify[OF \<open>unify (embed_eqs U) = Some \<sigma>'\<close>])
+  then have "embed \<circ> (msg_of_term \<circ> \<sigma>') = \<sigma>'" by (rule embed_msg_of_term_id)
+  then have "embed \<circ> \<sigma> = \<sigma>'" using \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> by simp 
+  then show ?thesis using \<open>unify (embed_eqs U) = Some \<sigma>'\<close> by simp
+qed
+
 lemma i_msg: "unify_msg eqs = Some \<sigma> \<Longrightarrow> unifiess_msg \<sigma> eqs"
 proof -
   assume "unify_msg eqs = Some \<sigma>"
-  from \<open>unify_msg eqs = Some \<sigma>\<close> obtain \<sigma>' where "unify (embed_eqs eqs) = Some \<sigma>'" and "\<sigma> = msg_of_term \<circ> \<sigma>'" using unify_msg_def by auto
-  have "wf_eqs arity (embed_eqs eqs)" by auto
-  then have "wf_subst arity \<sigma>'" by (rule wf_subst_unify[OF \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close>])
-  then have "embed \<circ> (msg_of_term \<circ> \<sigma>') = \<sigma>'" by (rule embed_msg_of_term_id)
-  then have "embed \<circ> \<sigma> = \<sigma>'" using \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> by simp
-  have "unifiess \<sigma>' (embed_eqs eqs)" using \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close> by (rule i)
-  then have "unifiess (embed \<circ> \<sigma>) (embed_eqs eqs)" using \<open>embed \<circ> \<sigma> = \<sigma>'\<close> by simp
+  then have "unify (embed_eqs eqs) = Some (embed \<circ> \<sigma>)" by (rule unify_msg_embed)
+  then have "unifiess (embed \<circ> \<sigma>) (embed_eqs eqs)" by (rule i)
   then show ?thesis by (simp add: unifiess_msg_def)
 qed
 
@@ -246,7 +258,6 @@ definition sdom_msg :: "subst_msg \<Rightarrow> string set" where
 lemma sdom_msg_simps:
   "sdom_msg \<sigma> = {x. \<sigma> x \<noteq> Variable x}"
   by (simp add: sdom_msg_def sdom_def)
-
 
 definition svran_msg :: "subst_msg \<Rightarrow> string set" where
   "svran_msg \<sigma> = svran (embed \<circ> \<sigma>)"
@@ -284,6 +295,17 @@ proof -
   finally show ?thesis by (simp add: fv_msg_def)
 qed
 
+lemma embed_msg_of_term_sapply_eq: "wf_subst arity \<sigma> \<Longrightarrow> embed_eq (msg_of_term_eq (sapply_eq \<sigma> (embed_eq e))) = sapply_eq \<sigma> (embed_eq e)"
+  by (simp add: wf_term_sapply)
+
+lemma swap_embed_sapply_eqs: "embed_eqs (sapply_eqs_msg \<sigma> U) = sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U)"
+proof -
+  have "embed_eqs (sapply_eqs_msg \<sigma> U) = map (embed_eq \<circ> (sapply_eq_msg \<sigma>)) U" by simp
+  also have "\<dots> = map (embed_eq \<circ> msg_of_term_eq \<circ> (sapply_eq (embed \<circ> \<sigma>)) \<circ> embed_eq)  U" using sapply_eq_msg_def by simp
+  also have "\<dots> = map ((sapply_eq (embed \<circ> \<sigma>)) \<circ> embed_eq)  U" using embed_msg_of_term_sapply_eq[OF wf_subst_embed[of \<sigma>]] by simp
+  finally show ?thesis by auto
+qed
+
 lemma lemma3_msg: "unify_msg U = Some \<sigma> \<Longrightarrow>
                           fv_eqs_msg (sapply_eqs_msg \<sigma> U) \<subseteq> fv_eqs_msg U \<and> 
                           sdom_msg \<sigma> \<subseteq> fv_eqs_msg U \<and>
@@ -291,20 +313,35 @@ lemma lemma3_msg: "unify_msg U = Some \<sigma> \<Longrightarrow>
                           sdom_msg \<sigma> \<inter> svran_msg \<sigma> = {}"
 proof -
   assume "unify_msg U = Some \<sigma>"
-  then obtain \<sigma>' where \<open>unify (embed_eqs U) = Some \<sigma>'\<close> and \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> using unify_msg_def by auto
-  have "fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U) \<and> sdom \<sigma>' \<subseteq> fv_eqs (embed_eqs U) \<and> svran \<sigma>' \<subseteq> fv_eqs (embed_eqs U) \<and> sdom \<sigma>' \<inter> svran \<sigma>' = {}" using \<open>unify (embed_eqs U) = Some \<sigma>'\<close> by (rule lemma3) 
-  then have "fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U)"
-        and "sdom \<sigma>' \<subseteq> fv_eqs (embed_eqs U) \<and> svran \<sigma>' \<subseteq> fv_eqs (embed_eqs U)"
-        and "sdom \<sigma>' \<inter> svran \<sigma>' = {}" by auto
+  then have "unify (embed_eqs U) = Some (embed \<circ> \<sigma>)" by (rule unify_msg_embed)
 
-  have "embed \<circ> \<sigma> = \<sigma>'" using \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> try
+  have "fv_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U) \<and> sdom (embed \<circ> \<sigma>) \<subseteq> fv_eqs (embed_eqs U) \<and> svran (embed \<circ> \<sigma>) \<subseteq> fv_eqs (embed_eqs U) \<and> sdom (embed \<circ> \<sigma>) \<inter> svran (embed \<circ> \<sigma>) = {}" using \<open>unify (embed_eqs U) = Some (embed \<circ> \<sigma>)\<close>  by (rule lemma3) 
+  then have "fv_eqs (sapply_eqs(embed \<circ> \<sigma>) (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U)"
+        and "sdom (embed \<circ> \<sigma>) \<subseteq> fv_eqs (embed_eqs U)"
+        and "svran(embed \<circ> \<sigma>) \<subseteq> fv_eqs (embed_eqs U)"
+        and "sdom (embed \<circ> \<sigma>) \<inter> svran (embed \<circ> \<sigma>) = {}" by auto
 
-  have "fv_eqs_msg (sapply_eqs_msg \<sigma> U) \<subseteq> fv_eqs_msg U"
+  have part1: "fv_eqs_msg (sapply_eqs_msg \<sigma> U) \<subseteq> fv_eqs_msg U"
   proof -
-    have "fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs_msg U" using \<open>fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U)\<close> by (simp only: fv_eqs_msg_def)
-    have "fv_eqs_msg (sapply_eqs_msg \<sigma> U) " sorry
-  thm fv_eqs_msg_def fv_eqs.simps embed_msg_of_term_id sapply_eqs_msg_
+    have "fv_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U)) \<subseteq> fv_eqs_msg U" using \<open>fv_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U)\<close> by (simp only: fv_eqs_msg_def)
+    have "fv_eqs_msg (sapply_eqs_msg \<sigma> U) = fv_eqs (embed_eqs (sapply_eqs_msg \<sigma> U))" by (simp only: fv_eqs_msg_def)
+    also have "\<dots> = fv_eqs (embed_eqs (msg_of_term_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U))))" by (simp only: sapply_eqs_msg_def)
+    also have "\<dots> =  fv_eqs (embed_eqs (msg_of_term_eqs (embed_eqs (sapply_eqs_msg \<sigma> U))))" using swap_embed_sapply_eqs by simp
+    also have "\<dots> = fv_eqs (embed_eqs (sapply_eqs_msg \<sigma> U))" by simp
+    also have "\<dots> = fv_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U))" using swap_embed_sapply_eqs by simp
+    also have "\<dots> \<subseteq> fv_eqs_msg U" using \<open>fv_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs U)) \<subseteq> fv_eqs_msg U\<close> by simp
+    finally show ?thesis .
+  qed
+
+  have part2: "sdom_msg \<sigma> \<subseteq> fv_eqs_msg U"
+    using \<open>sdom (embed \<circ> \<sigma>) \<subseteq> fv_eqs (embed_eqs U)\<close> fv_eqs_msg_def sdom_msg_def unify_msg_embed by auto
+  
+  have part3: "svran_msg \<sigma> \<subseteq> fv_eqs_msg U"
+    using \<open>svran (Term.embed \<circ> \<sigma>) \<subseteq> fv_eqs (embed_eqs U)\<close> fv_eqs_msg_def svran_msg_def by auto
+
+  have part4: "sdom_msg \<sigma> \<inter> svran_msg \<sigma> = {}"
+    using \<open>sdom (Term.embed \<circ> \<sigma>) \<inter> svran (Term.embed \<circ> \<sigma>) = {}\<close> svran_msg_def sdom_msg_def by simp
+  
+  show ?thesis using part1 part2 part3 part4 by auto
 qed
-
-
 end
