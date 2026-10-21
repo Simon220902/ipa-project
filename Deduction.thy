@@ -267,7 +267,7 @@ proof -
   then show ?thesis by (simp add: sol_def)
 qed
 
-lemma lemma7: 
+lemma lemma7: (*TODO FIX CASES NAMES*)
   assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<tau> \<in> sol cs"
   shows "scomp_msg \<tau> \<sigma> \<in> sol [c]"
   using assms
@@ -401,7 +401,31 @@ fun \<eta>\<^sub>1 :: "constraints \<Rightarrow> nat" where
 fun \<eta>\<^sub>2 :: "constraints \<Rightarrow> nat" where
   "\<eta>\<^sub>2 cs = sum_list (map w cs)"
 
+lemma fv_sapply_sdom_svran_constraint_subset:
+  "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
+  proof (cases c)
+    case (Constraint M A t)
+    have "fv_constraint (sapply_constraint \<sigma> c)
+            = (\<Union>m \<in> set (M @ A). fv_msg (sapply_msg \<sigma> m)) \<union> fv_msg (sapply_msg \<sigma> t)"
+      using Constraint by simp
+    also have "\<dots> \<subseteq> (\<Union>m \<in> set (M @ A). fv_msg m - sdom_msg \<sigma> \<union> svran_msg \<sigma>)
+                    \<union> (fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>)"
+      using fv_sapply_sdom_svran_msg_subset by blast
+    also have "\<dots> = (\<Union>m \<in> set (M @ A). fv_msg m) \<union> fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>" by auto
+    also have "\<dots> \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
+      using Constraint by (simp only: fv_constraint.simps)
+    finally show ?thesis .
+  qed
 
+lemma fv_sapply_sdom_svran_constraints_subset:
+  "fv_constraints (sapply_constraints \<sigma> cs) \<subseteq> fv_constraints cs - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
+  using fv_sapply_sdom_svran_constraint_subset by auto
+
+lemma double_sapply_iota_msg: "sapply_msg (Variable(x := \<iota>)) (sapply_msg (Variable(x := \<iota>)) m) = sapply_msg (Variable(x := \<iota>)) m"
+  by (induction m arbitrary: x) simp_all
+
+lemma double_sapply_iota_constraint: "sapply_constraint (Variable(x := \<iota>)) (sapply_constraint (Variable(x := \<iota>)) c) = sapply_constraint (Variable(x := \<iota>)) c"
+  using double_sapply_iota_msg by (cases c) simp
 
 lemma lemma10:
   assumes "c \<leadsto>\<^sub>1[\<sigma>] cs"
@@ -409,11 +433,11 @@ lemma lemma10:
   using assms
 proof(cases rule: rer1.cases)
   case (Unifl t u M A)
-  thm subsetI fv_sapply_sdom_svran_msg
-  have "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> (fv_constraints cs' - sdom_msg \<sigma>) \<union> svran_msg \<sigma>"
-    using fv_sapply_sdom_svran_msg
-    thm fv_constraints.simps
-  then show ?thesis sorry
+  have fv_subset: "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> (fv_constraints cs' - sdom_msg \<sigma>) \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_constraints_subset by auto
+  have "svran_msg \<sigma> \<subseteq> fv_eqs_msg [(t, u)]" using lemma3_msg[OF Unifl(5)] by auto
+  also have "\<dots> \<subseteq> fv_constraint c" using Unifl by auto
+  finally have svran_subset: "svran_msg \<sigma>\<subseteq> fv_constraint c" .
+  then show ?thesis using svran_subset fv_subset Unifl(2) by auto
 next
   case (Hashl M A t)
   then show ?thesis using Var_sapply_id_constraints by auto
@@ -440,13 +464,82 @@ next
   then show ?thesis using Var_sapply_id_constraints by auto
 next
   case (Ksub M1 u x M2 A t)
-  then show ?thesis sorry
+  have fv_subset_constraints: "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> (fv_constraints cs' - sdom_msg \<sigma>) \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_constraints_subset by auto
+  have fv_subset_constraint: "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> (fv_constraint c - sdom_msg \<sigma>) \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_constraint_subset by auto
+  have "svran_msg \<sigma> = {}" using Ksub by simp
+  
+  have "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> fv_constraints cs' - sdom_msg \<sigma>" using fv_subset_constraints by (simp add: \<open>svran_msg \<sigma> = {}\<close>)
+  then have fv_subset_constraints_simp: "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> fv_constraints cs'" by auto
+  
+  have "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c - sdom_msg \<sigma>" using fv_subset_constraint by (simp add: \<open>svran_msg \<sigma> = {}\<close>)
+  then have fv_subset_constraint_simp :"fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c" by auto
+
+  have "sapply_constraints \<sigma> cs = [sapply_constraint (Variable(x := \<iota>)) (sapply_constraint (Variable(x := \<iota>)) ((\<lparr>u\<rparr>V x # M1 @ M2) | A \<Zrres> t))]" using Ksub by simp
+  also have "\<dots> = [sapply_constraint (Variable(x := \<iota>)) ((\<lparr>u\<rparr>V x # M1 @ M2) | A \<Zrres> t)]" using double_sapply_iota_constraint Ksub by fast
+  finally have kill_double: "sapply_constraints \<sigma> cs = cs" using Ksub by simp
+
+  have new_fact: "fv_constraints cs = fv_constraint (sapply_constraint \<sigma> c)" using kill_double Ksub by simp
+  have "fv_constraints cs \<union> fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> fv_constraint c \<union> fv_constraints (cs')" 
+    using fv_subset_constraints_simp fv_subset_constraint_simp new_fact by auto
+  then show ?thesis by auto
 qed
 
+lemma lemma11:
+  assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<sigma> \<noteq> Variable"
+  shows "fv_constraints (cs @ sapply_constraints \<sigma> cs') \<noteq> fv_constraints (c # cs')"
+  using assms
+proof(cases rule: rer1.cases)
+  case (Unifl t u M A)
+  then obtain x where "x \<in> sdom_msg \<sigma>" using assms(2) sdom_msg_simps by fastforce
+  have "sdom_msg \<sigma> \<subseteq> fv_eqs_msg [(t, u)]" and 
+       empty_intersect: "sdom_msg \<sigma> \<inter> svran_msg \<sigma> = {}" 
+    using lemma3_msg[OF Unifl(5)] by auto
+  then have "x \<in> fv_constraints (c # cs')" using \<open>x \<in> sdom_msg \<sigma>\<close> Unifl by auto
+  have fv_subset: "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> (fv_constraints cs' - sdom_msg \<sigma>) \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_constraints_subset by auto
+  then have "x \<notin> fv_constraints (cs @ sapply_constraints \<sigma> cs')" using empty_intersect \<open>x \<in> sdom_msg \<sigma>\<close> Unifl(2) by auto
+  then have "fv_constraints cs \<union> fv_constraints (sapply_constraints \<sigma> cs') \<noteq> fv_constraint c \<union> fv_constraints (cs')" using \<open>x \<in> fv_constraints (c # cs')\<close> by auto 
+  then show ?thesis by simp
+next
+  case (Hashl M A t)
+  then show ?thesis using assms by simp
+next
+  case (Tuplel M A t1 t2)
+  then show ?thesis using assms by simp
+next
+  case (Symmetricl M A t1 t2)
+  then show ?thesis using assms by simp
+next
+  case (Publicl M A t1 t2)
+  then show ?thesis using assms by simp
+next
+  case (Signaturel M A t)
+  then show ?thesis using assms by simp
+next
+  case (Projl M1 u v M2 A t)
+  then show ?thesis using assms by simp
+next
+  case (Sdecl M1 u k M2 A t)
+  then show ?thesis using assms by simp
+next
+  case (Adecl M1 u M2 A t)
+  then show ?thesis using assms by simp
+next
+  case (Ksub M1 u x M2 A t)
+  have sdom: "sdom_msg \<sigma> = {x}" and svran: "svran_msg \<sigma> = {}" using Ksub by simp_all
 
+  have old: "x \<in> fv_constraints (c # cs')" using Ksub by auto
 
+  have fv_subset: "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> fv_constraints cs' - {x}"
+    using fv_sapply_sdom_svran_constraints_subset[of \<sigma> cs'] sdom svran by auto
 
-lemma lemma11: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> \<sigma> \<noteq> Variable \<Longrightarrow> fv_constraints (cs @ sapply_constraints \<sigma> cs') \<noteq> fv_constraints (c # cs')" sorry
+  have "fv_constraints cs \<subseteq> fv_constraint c - {x}"
+    using fv_sapply_sdom_svran_constraint_subset[of \<sigma> "(\<lparr>u\<rparr>V x # M1 @ M2) | A \<Zrres> t"] sdom svran Ksub by auto
+  then have "x \<notin> fv_constraints cs" by auto
+  moreover have "x \<notin> fv_constraints (sapply_constraints \<sigma> cs')" using fv_subset by auto
+  ultimately have "x \<notin> fv_constraints (cs @ sapply_constraints \<sigma> cs')" by simp
+  then show ?thesis using old by auto
+qed
+
 lemma lemma12: "c \<leadsto>\<^sub>1[Variable] cs \<Longrightarrow> \<eta>\<^sub>2 cs < w c" sorry
 
 (* Termination *)

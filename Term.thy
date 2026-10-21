@@ -284,6 +284,8 @@ proof -
   then show ?thesis using fv_msg_def sdom_msg_def svran_msg_def by simp
 qed
 
+lemma fv_sapply_sdom_svran_msg_subset: "fv_msg (sapply_msg \<sigma> t) \<subseteq> fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_msg by auto
+
 lemma embed_comp_Variable_upd [simp]: "embed \<circ> Variable(x := t) = Var(x := embed t)"
   by (simp add: fun_eq_iff)
 
