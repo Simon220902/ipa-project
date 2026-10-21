@@ -236,35 +236,71 @@ definition red :: "constraints \<Rightarrow> subst set" where
 
 text\<open>Assignment 8\<close>
 text\<open>(a)\<close>
+lemma single_unify_msg:
+  assumes "unify_msg [(t, u)] = Some \<sigma>"
+  shows "sapply_msg \<sigma> t = sapply_msg \<sigma> u"
+proof -
+  have "unifiess_msg \<sigma> [(t, u)]" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> by (rule i_msg)
+  then have "\<forall>e\<in>set [(t, u)]. unifies_msg \<sigma> e" by (simp only: unifiess_msg_simps)
+  then have "unifies_msg \<sigma> (t, u)" by simp
+  then show ?thesis using unifies_msg_simps by simp
+  thm sol_def
+qed
+
 lemma lemma7: 
   assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<tau> \<in> sol cs"
   shows "scomp_msg \<tau> \<sigma> \<in> sol [c]"
+  using assms
 proof (cases rule: rer1.cases[OF \<open>c \<leadsto>\<^sub>1[\<sigma>] cs\<close>])
   case (1 t u M A \<sigma>)
   thm rer1.Unifl
-  then have "sapply_msg \<sigma> t = sapply_msg \<sigma> u" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> sorry
-  thm unifies_msg_def
-  then show ?thesis sorry
+  then have "sapply_msg \<sigma> t = sapply_msg \<sigma> u" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> single_unify_msg by simp
+  then have "\<forall>\<tau>. set (map (sapply_msg \<tau>) (map (sapply_msg \<sigma>) (M@A))) \<turnstile> sapply_msg \<tau> (sapply_msg \<sigma> t)"
+    using "1"(5) Ax by fastforce (*TODO*)
+  then show ?thesis
+    using "1"(1,2) sapply_scomp_distrib_msg sol_def by force (*TODO*)
 next
   case (2 M A t)
-  then show ?thesis sorry
+  thm deduce.HashI assms(2)
+  then show ?thesis
+    using deduce.HashI assms(2) sol_def by simp
 next
   case (3 M A t1 t2)
-  then show ?thesis sorry
+  then show ?thesis 
+    using deduce.TupleI assms(2) sol_def by simp
 next
   case (4 M A t1 t2)
-  then show ?thesis sorry
+  then show ?thesis
+    using deduce.SymmetricI assms(2) sol_def by simp
 next
   case (5 M A t1 t2)
-  then show ?thesis sorry
+  then show ?thesis
+    using deduce.PublicI assms(2) sol_def by simp
 next
   case (6 M A t)
-  then show ?thesis sorry
+  then show ?thesis
+    using deduce.SignatureI assms(2) sol_def by simp
 next
   case (7 M1 u v M2 A t)
   then show ?thesis sorry
 next
   case (8 M1 u k M2 A t)
+  thm sol_def deduce_constraint.simps
+  have 4: "set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> t" and
+       5: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> k" using assms(2) 8 by (simp_all add: sol_def)
+  have a: "\<lbrace>sapply_msg \<tau> u\<rbrace>(sapply_msg \<tau> k) \<in> set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A)))" by simp
+  have b: "set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> k" using deduce_weaken[OF 5] by (simp add: subsetI)
+  thm a
+  thm deduce.Sdec deduce.Ax[OF a]
+  thm b deduce.Sdec[OF deduce.Ax[OF a] b]
+  thm deduce_cut
+  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A)) \<turnstile>  sapply_msg \<tau> t"
+    using 4 deduce.Sdec[OF deduce.Ax[OF a] b] deduce_cut append_Cons in_set_conv_decomp map_append 
+    by (smt (verit)  append_Cons in_set_conv_decomp list.simps(15,9) map_append
+        sapply_msg_simps(5))
+    (*by (smt (verit) "5" Ax Sdec append_Cons in_set_conv_decomp list.simps(15,9) map_append
+        sapply_msg_simps(5))*)
+
   then show ?thesis sorry
 next
   case (9 M1 u M2 A t)
