@@ -58,6 +58,12 @@ fun msg_of_term :: "(symbol, string) term \<Rightarrow> msg" where
 | "msg_of_term (Fun Pub [t1, t2]) = Public (msg_of_term t1) (msg_of_term t2)"
 | "msg_of_term (Fun Sig [t1, t2]) = Signature (msg_of_term t1) (msg_of_term t2)"
 
+fun msg_of_term_eq :: "(symbol, string) equation \<Rightarrow> equation_msg" where
+  "msg_of_term_eq e = (msg_of_term (fst e), msg_of_term (snd e))"
+
+fun msg_of_term_eqs ::"(symbol, string) equations \<Rightarrow> equations_msg" where
+  "msg_of_term_eqs es = map msg_of_term_eq es"
+
 lemma wf_term_embed [simp]: "wf_term arity (embed msg)" by (induction msg) simp_all
 
 lemma msg_of_term_embed [simp]: "msg_of_term (embed msg) = msg" by (induction msg) simp_all
@@ -100,9 +106,19 @@ next
   qed
 qed
 
-lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>)" by (simp add: wf_subst_def)
+lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>)"
+  by (simp add: wf_subst_def)
 lemma msg_of_term_inject: "\<lbrakk>wf_term arity t1 ; wf_term arity t2 \<rbrakk> \<Longrightarrow> msg_of_term t1 = msg_of_term t2 \<longleftrightarrow> t1 = t2"
   using embed_msg_of_term by fastforce
+
+lemma msg_of_term_embed_id: "msg_of_term \<circ> (embed \<circ> \<sigma>) = \<sigma>"
+  by (rule ext) simp
+
+lemma embed_msg_of_term_id: "wf_subst arity \<sigma> \<Longrightarrow> embed \<circ> (msg_of_term \<circ> \<sigma>) = \<sigma>"
+  by (rule ext) (simp add: wf_subst_def)
+
+lemma embed_Var_is_Variable [simp]: "embed msg = Var x \<longleftrightarrow> msg = Variable x"
+  by (cases msg) auto
 
 text \<open>(d)\<close>
 definition fv_msg :: "msg \<Rightarrow> string set" where
@@ -118,11 +134,17 @@ lemma fv_msg_simps [simp]:
   "fv_msg (Signature m1 m2) = fv_msg m1 \<union> fv_msg m2"
   by (simp_all add: fv_msg_def)
 
-fun fv_eq_msg :: "equation_msg \<Rightarrow> string set" where
-  "fv_eq_msg e = (fv_msg (fst e)) \<union> (fv_msg (snd e))"
+definition fv_eq_msg ::  "equation_msg \<Rightarrow> string set" where
+  "fv_eq_msg e = fv_eq (embed_eq e)"
 
-fun fv_eqs_msg :: "equations_msg \<Rightarrow> string set" where
-  "fv_eqs_msg es = (\<Union>e \<in> set es. fv_eq_msg e)"
+lemma fv_eq_msg_simps[simp]: "fv_eq_msg e = (fv_msg (fst e)) \<union> (fv_msg (snd e))"
+  by (simp add: fv_eq_msg_def fv_msg_def)
+
+definition fv_eqs_msg ::  "equations_msg \<Rightarrow> string set" where
+  "fv_eqs_msg es = fv_eqs (embed_eqs es)"
+
+lemma fv_eqs_msg_simps[simp]: "fv_eqs_msg es = (\<Union>e \<in> set es. fv_eq_msg e)"
+  by (simp add: fv_eqs_msg_def fv_msg_def)
 
 definition sapply_msg :: "subst_msg \<Rightarrow> msg \<Rightarrow> msg" where
   "sapply_msg \<sigma> m = msg_of_term (sapply (embed \<circ> \<sigma>) (embed m))"
@@ -137,19 +159,53 @@ lemma sapply_msg_simps [simp]:
   "sapply_msg \<sigma> (Signature m1 m2) = Signature (sapply_msg \<sigma> m1) (sapply_msg \<sigma> m2)"
   by (simp_all add: sapply_msg_def)
 
-fun sapply_eq_msg :: "subst_msg \<Rightarrow> equation_msg \<Rightarrow> equation_msg" where
-  "sapply_eq_msg \<sigma> e = (sapply_msg \<sigma> (fst e), sapply_msg \<sigma> (snd e))"
+definition sapply_eq_msg :: "subst_msg \<Rightarrow> equation_msg \<Rightarrow> equation_msg" where
+  "sapply_eq_msg \<sigma> e = msg_of_term_eq (sapply_eq (embed \<circ> \<sigma>) (embed_eq e))"
 
-fun sapply_eqs_msg :: "subst_msg \<Rightarrow> equations_msg \<Rightarrow> equations_msg" where
-  "sapply_eqs_msg \<sigma> es = map (sapply_eq_msg \<sigma>) es"
+lemma sapply_eq_msg_simps[simp]: "sapply_eq_msg \<sigma> e = (sapply_msg \<sigma> (fst e), sapply_msg \<sigma> (snd e))"
+  by (simp add: sapply_eq_msg_def sapply_msg_def)
 
-(*Maybe scomp should be done the same way as the others*)
-fun scomp_msg ::  "subst_msg \<Rightarrow> subst_msg \<Rightarrow> subst_msg" where
-  "scomp_msg \<sigma> \<tau> = (\<lambda> x. sapply_msg \<sigma> (\<tau> x))"
+definition sapply_eqs_msg :: "subst_msg \<Rightarrow> equations_msg \<Rightarrow> equations_msg" where
+  "sapply_eqs_msg \<sigma> es = msg_of_term_eqs (sapply_eqs (embed \<circ> \<sigma>) (embed_eqs es))"
+
+lemma sapply_eqs_msg_simps[simp]: "sapply_eqs_msg \<sigma> es = map (sapply_eq_msg \<sigma>) es"
+  by (simp add: sapply_eqs_msg_def sapply_msg_def)
+
+definition scomp_msg ::  "subst_msg \<Rightarrow> subst_msg \<Rightarrow> subst_msg" where
+  "scomp_msg \<sigma> \<tau> = msg_of_term \<circ> (scomp (embed \<circ> \<sigma>) (embed \<circ> \<tau>))"
+
+lemma scomp_msg_simps[simp]: "scomp_msg \<sigma> \<tau> = (\<lambda> x. sapply_msg \<sigma> (\<tau> x))"
+ using scomp_msg_def sapply_msg_def by auto
 
 fun scomp_lifted_msg :: "subst_msg option \<Rightarrow> subst_msg \<Rightarrow> subst_msg option" where
   "scomp_lifted_msg None \<tau> = None"
 | "scomp_lifted_msg (Some \<sigma>) \<tau> = Some (scomp_msg \<sigma> \<tau>)"
+
+lemma fv_sapply_msg: "fv_msg (sapply_msg \<sigma> t) = (\<Union>x \<in> fv_msg t. fv_msg (\<sigma> x))"
+  by (induction t) simp_all
+
+lemma sapply_cong_msg:
+  assumes "\<And>x. x \<in> fv_msg t \<Longrightarrow> \<sigma> x = \<tau> x"
+  shows "sapply_msg \<sigma> t = sapply_msg \<tau> t"
+  using assms by (induction t) auto
+
+lemma scomp_sapply_msg: "(scomp_msg \<sigma> \<tau>) x = sapply_msg \<sigma> (\<tau> x)"
+  using scomp_sapply by auto
+
+lemma sapply_scomp_distrib_msg: "sapply_msg (scomp_msg \<sigma> \<tau>) t = sapply_msg \<sigma> (sapply_msg \<tau> t)"
+  by (induction t) simp_all
+
+lemma scomp_assoc_msg: "scomp_msg (scomp_msg \<sigma> \<tau>) \<rho> = scomp_msg \<sigma> (scomp_msg \<tau> \<rho>)"
+  using sapply_scomp_distrib_msg by auto 
+
+lemma Var_sapply_id_msg: "sapply_msg Variable t = t"
+  by (induction t) simp_all
+
+lemma Var_scomp_msg[simp]: "scomp_msg Variable \<sigma> = \<sigma>"
+  by (simp add: Var_sapply_id_msg)
+
+lemma scomp_Var_msg[simp]: "scomp_msg \<sigma> Variable = \<sigma>"
+  by (simp add: Var_sapply_id_msg)
 
 definition unifies_msg :: "subst_msg \<Rightarrow> equation_msg \<Rightarrow> bool" where
   "unifies_msg \<sigma> e = unifies (embed \<circ> \<sigma>) (embed_eq e)"
@@ -159,20 +215,29 @@ lemma unifies_msg_simps:
   by (simp add: unifies_def unifies_msg_def sapply_msg_def msg_of_term_inject wf_term_sapply)
 
 definition unifiess_msg :: "subst_msg \<Rightarrow> equations_msg \<Rightarrow> bool" where
+  "unifiess_msg \<sigma> es = unifiess (embed \<circ> \<sigma>) (embed_eqs es)"
+
+lemma unifiess_msg_simps:
   "unifiess_msg \<sigma> es \<longleftrightarrow> (\<forall> e \<in> set es. unifies_msg \<sigma> e)"
+  by (simp add: unifiess_msg_def unifies_msg_def unifiess_def)
 
 (* We might need to transfer some helper theorems about unify*)
 definition unify_msg :: "equations_msg \<Rightarrow> subst_msg option" where
   "unify_msg U = map_option  (\<lambda> \<sigma>. msg_of_term \<circ> \<sigma>) (unify (embed_eqs U))"
 
 text\<open>(e)\<close>
+
 lemma i_msg: "unify_msg eqs = Some \<sigma> \<Longrightarrow> unifiess_msg \<sigma> eqs"
 proof -
   assume "unify_msg eqs = Some \<sigma>"
   from \<open>unify_msg eqs = Some \<sigma>\<close> obtain \<sigma>' where "unify (embed_eqs eqs) = Some \<sigma>'" and "\<sigma> = msg_of_term \<circ> \<sigma>'" using unify_msg_def by auto
   have "wf_eqs arity (embed_eqs eqs)" by auto
-  thm i[OF \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close>] wf_subst_unify[OF \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close> \<open>wf_eqs arity (embed_eqs eqs)\<close>] 
-  then show ?thesis sorry
+  then have "wf_subst arity \<sigma>'" by (rule wf_subst_unify[OF \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close>])
+  then have "embed \<circ> (msg_of_term \<circ> \<sigma>') = \<sigma>'" by (rule embed_msg_of_term_id)
+  then have "embed \<circ> \<sigma> = \<sigma>'" using \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> by simp
+  have "unifiess \<sigma>' (embed_eqs eqs)" using \<open>unify (embed_eqs eqs) = Some \<sigma>'\<close> by (rule i)
+  then have "unifiess (embed \<circ> \<sigma>) (embed_eqs eqs)" using \<open>embed \<circ> \<sigma> = \<sigma>'\<close> by simp
+  then show ?thesis by (simp add: unifiess_msg_def)
 qed
 
 text\<open>(f)\<close>
@@ -180,19 +245,66 @@ definition sdom_msg :: "subst_msg \<Rightarrow> string set" where
   "sdom_msg \<sigma> = sdom (embed \<circ> \<sigma>)"
 lemma sdom_msg_simps:
   "sdom_msg \<sigma> = {x. \<sigma> x \<noteq> Variable x}"
-  sorry
+  by (simp add: sdom_msg_def sdom_def)
+
 
 definition svran_msg :: "subst_msg \<Rightarrow> string set" where
   "svran_msg \<sigma> = svran (embed \<circ> \<sigma>)"
 lemma svran_msg_simps:
   "svran_msg \<sigma> = (\<Union>x \<in> sdom_msg \<sigma>. fv_msg (\<sigma> x))"
-  sorry
+  by (simp add: svran_msg_def svran_def fv_msg_def sdom_msg_def)
 
-lemma lemma3_msg: "unify_msg U = Some \<sigma> \<Longrightarrow> 
+lemma sdom_Var_msg[simp]: "sdom_msg Variable = {}"
+  by (simp add: sdom_msg_simps)
+lemma svran_Var_msg[simp]: "svran_msg Variable = {}"
+  by (simp add: svran_msg_simps)
+
+lemma embed_comp_Variable_upd [simp]: "embed \<circ> Variable(x := t) = Var(x := embed t)"
+  by (simp add: fun_eq_iff)
+
+lemma sdom_single_non_trivial_msg [simp]:
+  assumes "t \<noteq> Variable x"
+  shows "sdom_msg (Variable(x:=t)) = {x}"
+proof -
+  have nontriv: "embed t \<noteq> Var x" using assms by simp
+  have "sdom_msg (Variable(x:=t)) = sdom (embed \<circ> Variable(x:=t))" by (simp only: sdom_msg_def)
+  also have "\<dots> = sdom (Var(x := embed t))" by simp
+  also have "\<dots> = {x}" using nontriv by (rule sdom_single_non_trivial)
+  finally show ?thesis .
+qed
+
+lemma svran_single_non_trivial_msg [simp]:
+  assumes "t \<noteq> Variable x"
+  shows "svran_msg (Variable(x:=t)) = fv_msg t"
+proof -
+  have nontriv: "embed t \<noteq> Var x" using assms by simp
+  have "svran_msg (Variable(x:=t)) = svran (embed \<circ> Variable(x:=t))" by (simp only: svran_msg_def)
+  also have "\<dots> = svran (Var(x := embed t))" by simp
+  also have "\<dots> = fv (embed t)" using nontriv by (rule svran_single_non_trivial)
+  finally show ?thesis by (simp add: fv_msg_def)
+qed
+
+lemma lemma3_msg: "unify_msg U = Some \<sigma> \<Longrightarrow>
                           fv_eqs_msg (sapply_eqs_msg \<sigma> U) \<subseteq> fv_eqs_msg U \<and> 
                           sdom_msg \<sigma> \<subseteq> fv_eqs_msg U \<and>
                           svran_msg \<sigma> \<subseteq> fv_eqs_msg U \<and>
                           sdom_msg \<sigma> \<inter> svran_msg \<sigma> = {}"
-  sorry
+proof -
+  assume "unify_msg U = Some \<sigma>"
+  then obtain \<sigma>' where \<open>unify (embed_eqs U) = Some \<sigma>'\<close> and \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> using unify_msg_def by auto
+  have "fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U) \<and> sdom \<sigma>' \<subseteq> fv_eqs (embed_eqs U) \<and> svran \<sigma>' \<subseteq> fv_eqs (embed_eqs U) \<and> sdom \<sigma>' \<inter> svran \<sigma>' = {}" using \<open>unify (embed_eqs U) = Some \<sigma>'\<close> by (rule lemma3) 
+  then have "fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U)"
+        and "sdom \<sigma>' \<subseteq> fv_eqs (embed_eqs U) \<and> svran \<sigma>' \<subseteq> fv_eqs (embed_eqs U)"
+        and "sdom \<sigma>' \<inter> svran \<sigma>' = {}" by auto
+
+  have "embed \<circ> \<sigma> = \<sigma>'" using \<open>\<sigma> = msg_of_term \<circ> \<sigma>'\<close> try
+
+  have "fv_eqs_msg (sapply_eqs_msg \<sigma> U) \<subseteq> fv_eqs_msg U"
+  proof -
+    have "fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs_msg U" using \<open>fv_eqs (sapply_eqs \<sigma>' (embed_eqs U)) \<subseteq> fv_eqs (embed_eqs U)\<close> by (simp only: fv_eqs_msg_def)
+    have "fv_eqs_msg (sapply_eqs_msg \<sigma> U) " sorry
+  thm fv_eqs_msg_def fv_eqs.simps embed_msg_of_term_id sapply_eqs_msg_
+qed
+
 
 end
