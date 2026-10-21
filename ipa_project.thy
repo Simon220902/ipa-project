@@ -1247,5 +1247,4 @@ next
   have "wf_eqs arity (U' @ zip ts1 ts2)" using wf_U' wf_eqs_zip[OF wf_Fun] by auto
   then show ?case by (rule 4(1)[OF cond rec])
 qed
-
 end
