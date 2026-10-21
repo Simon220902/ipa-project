@@ -150,6 +150,15 @@ fun sapply_constraint :: "subst \<Rightarrow> constraint \<Rightarrow> constrain
 fun sapply_constraints :: "subst \<Rightarrow> constraints \<Rightarrow> constraints" where
   "sapply_constraints \<sigma> cs = map (sapply_constraint \<sigma>) cs"
 
+lemma sapply_scomp_distrib_constraint: "sapply_constraint (scomp_msg \<sigma> \<tau>) c = sapply_constraint \<sigma> (sapply_constraint \<tau> c)" 
+proof (cases c)
+  case (Constraint M A t)
+  then show ?thesis using sapply_scomp_distrib_msg by simp
+qed
+
+lemma sapply_scomp_distrib_constraints: "sapply_constraints (scomp_msg \<sigma> \<tau>) cs = sapply_constraints \<sigma> (sapply_constraints \<tau> cs)" 
+  using sapply_scomp_distrib_constraint by simp
+
 (* We are missing the main lemmas about them*)
 
 text\<open>(b)\<close>
@@ -159,9 +168,36 @@ fun deduce_constraint :: "constraint \<Rightarrow> bool" where
 definition sol :: "constraints \<Rightarrow> subst set" where
   "sol cs = {\<sigma>. \<forall>c \<in> set (sapply_constraints \<sigma> cs).  deduce_constraint c}"
 
-lemma lemma5: "sol (cs1@cs2) = sol(cs1) \<inter> sol(cs2)" sorry
+lemma lemma5: "sol (cs1@cs2) = sol(cs1) \<inter> sol(cs2)" using sol_def by auto
 
-lemma lemma6: "\<tau> \<in> sol (sapply_constraints \<sigma> cs) \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
+lemma Var_sapply_id_constraints: "sapply_constraints Variable cs = cs"
+  by (metis Var_sapply_id_msg map_idI sapply_constraint.elims sapply_constraints.simps)
+
+lemma sol_sapply_constraints_forwards: "\<sigma> \<in> sol cs \<Longrightarrow> Variable \<in> sol (sapply_constraints \<sigma> cs)"
+proof -
+  assume "\<sigma> \<in> sol cs"
+  then have "\<sigma> \<in> {\<sigma>. \<forall>c \<in> set (sapply_constraints \<sigma> cs).  deduce_constraint c}" by (simp only: sol_def)
+  then have "\<sigma> \<in> {\<sigma>. \<forall>c \<in> set (sapply_constraints Variable (sapply_constraints \<sigma> cs)).  deduce_constraint c}" by (simp only: Var_sapply_id_constraints)
+  then show ?thesis using sol_def by blast (*TODO*)
+qed
+
+lemma sol_sapply_constraints_backwards: "Variable \<in> sol (sapply_constraints \<sigma> cs) \<Longrightarrow> \<sigma> \<in> sol cs"
+proof -
+  assume "Variable \<in> sol (sapply_constraints \<sigma> cs)"
+  thm sol_def Var_sapply_id_constraints
+  then have "Variable \<in> {\<sigma>'. \<forall>c\<in>set (sapply_constraints \<sigma>' (sapply_constraints \<sigma> cs)). deduce_constraint c}" by (simp only: sol_def)
+  then show ?thesis using sol_def
+    by (metis (no_types, lifting) ext CollectD CollectI Var_sapply_id_constraints) (*TODO*)
+qed
+
+lemma lemma6: "\<tau> \<in> sol (sapply_constraints \<sigma> cs) \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs"
+proof -
+  assume "\<tau> \<in> sol (sapply_constraints \<sigma> cs)"
+  then have "Variable \<in> sol (sapply_constraints \<tau> (sapply_constraints \<sigma> cs))" by (rule sol_sapply_constraints_forwards)
+  then have "Variable \<in> sol (sapply_constraints (scomp_msg \<tau> \<sigma>) cs)" by (simp only: sapply_scomp_distrib_constraints)
+  then have "(scomp_msg \<tau> \<sigma>) \<in> sol cs"  by (rule sol_sapply_constraints_backwards)
+  then show ?thesis .
+qed
 
 text\<open>(c)\<close>
 inductive rer1 :: "constraint \<Rightarrow> subst \<Rightarrow> constraints \<Rightarrow> bool" ( "(_)/ \<leadsto>\<^sub>1[_]/ (_)" [64,64,64]63) where
