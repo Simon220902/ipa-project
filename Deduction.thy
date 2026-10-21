@@ -245,6 +245,7 @@ proof -
   thm sol_def
 qed
 
+(*NOT USED AS OF YET, RASMUS HAD AN IDEA ABOUT IT MAYBE MAKING SOME CASES IN LEMMA7 EASIER*)
 lemma deduce_insert_derivable: "H \<turnstile> m \<Longrightarrow> (insert m H \<turnstile> t) \<longleftrightarrow> (H \<turnstile> t)"
 proof -
   assume "H \<turnstile> m"
@@ -335,12 +336,41 @@ next
   then show ?thesis using sol_reorder[OF M_set_eq] 10 by simp
 qed
 
-lemma lemma8: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> \<tau> \<in> sol cs' \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
+lemma lemma8:
+  assumes "cs \<leadsto>[\<sigma>] cs'" "\<tau> \<in> sol cs'"
+  shows "scomp_msg \<tau> \<sigma> \<in> sol cs"
+  using assms
+proof (cases rule: rer.cases[OF \<open>cs \<leadsto>[\<sigma>] cs'\<close>])
+  case (1 c \<sigma> cs cs1 cs2)
+  have "\<tau> \<in> sol cs \<inter> sol (sapply_constraints \<sigma> (cs1 @ cs2))" using 1(3) lemma5 assms(2) by auto
+  then show ?thesis
+  proof(rule IntE)
+    assume "\<tau> \<in> sol cs" "\<tau> \<in> sol (sapply_constraints \<sigma> (cs1 @ cs2))"
+    have "scomp_msg \<tau> \<sigma> \<in> sol [c]" using 1(4) \<open>\<tau> \<in> sol cs\<close> by (rule lemma7)
+    have "scomp_msg \<tau> \<sigma> \<in> sol (cs1 @ cs2)" using \<open>\<tau> \<in> sol (sapply_constraints \<sigma> (cs1 @ cs2))\<close> by (rule lemma6)
+    have "scomp_msg \<tau> \<sigma> \<in> sol [c] \<inter> sol (cs1 @ cs2)" using \<open>scomp_msg \<tau> \<sigma> \<in> sol [c]\<close> \<open>scomp_msg \<tau> \<sigma> \<in> sol (cs1 @ cs2)\<close> by simp
+    then have "scomp_msg \<tau> \<sigma> \<in> sol ([c] @ (cs1 @ cs2))" by (simp only: lemma5)
+    then have "scomp_msg \<tau> \<sigma> \<in> sol (cs1 @ c # cs2)" by (simp add: sol_def)
+    then show ?thesis using 1 by simp
+  qed
+qed
 
-lemma lemma9: "cs \<leadsto>*[\<sigma>] cs' \<Longrightarrow> is_simple cs'\<Longrightarrow> \<tau> \<in> sol cs' \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
+lemma lemma9:
+  assumes "cs \<leadsto>*[\<sigma>] cs'" "is_simple cs'" "\<tau> \<in> sol cs'"
+  shows "scomp_msg \<tau> \<sigma> \<in> sol cs"
+  using assms
+proof(induction rule: rer_star.induct)
+  case (i cs)
+  then show ?case by simp
+next
+  case (ii cs \<sigma> cs'' \<rho>' cs')
+  have "scomp_msg \<tau> \<rho>' \<in> sol cs''" using ii(4) ii(5) by (rule ii.IH)
+  then have "scomp_msg (scomp_msg \<tau> \<rho>') \<sigma> \<in> sol cs" by (rule lemma8[OF ii(1)])
+  then show ?case using scomp_assoc_msg by simp
+qed
 
 (* Soundness *)
-lemma theorem4: "red cs \<subseteq> sol cs" sorry
+lemma theorem4: "red cs \<subseteq> sol cs" using red_def lemma9 by auto
 
 text\<open>(b)\<close>
 fun \<theta> :: "msg \<Rightarrow> nat" where
