@@ -73,8 +73,6 @@ next
   then show ?case by (rule deduce.Adec)
 qed
 
-
-
 lemma deduce_cut:
   assumes "insert t H \<turnstile> u " and "H \<turnstile> t"
   shows "H \<turnstile> u "
@@ -247,6 +245,27 @@ proof -
   thm sol_def
 qed
 
+lemma deduce_insert_derivable: "H \<turnstile> m \<Longrightarrow> (insert m H \<turnstile> t) \<longleftrightarrow> (H \<turnstile> t)"
+proof -
+  assume "H \<turnstile> m"
+  show "(insert m H \<turnstile> t) \<longleftrightarrow> (H \<turnstile> t)"
+    thm deduce_cut deduce_weaken subset_insertI
+  proof (rule iffI)
+    assume "insert m H \<turnstile> t"
+    then show "H \<turnstile> t" using \<open>H \<turnstile> m\<close> by (rule deduce_cut)
+  next
+    assume "H \<turnstile> t"
+    have "H \<subseteq> insert m H" by (rule subset_insertI)
+    then show "insert m H \<turnstile> t" by (rule deduce_weaken[OF \<open>H \<turnstile> t\<close>])
+  qed
+qed
+
+lemma sol_reorder: "set M = set M' \<Longrightarrow> \<rho> \<in> sol [M | A \<Zrres> t] \<longleftrightarrow> \<rho> \<in> sol [M' | A \<Zrres> t]"
+proof -
+  assume "set M = set M'"
+  then show ?thesis by (simp add: sol_def)
+qed
+
 lemma lemma7: 
   assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<tau> \<in> sol cs"
   shows "scomp_msg \<tau> \<sigma> \<in> sol [c]"
@@ -257,8 +276,7 @@ proof (cases rule: rer1.cases[OF \<open>c \<leadsto>\<^sub>1[\<sigma>] cs\<close
   then have "sapply_msg \<sigma> t = sapply_msg \<sigma> u" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> single_unify_msg by simp
   then have "\<forall>\<tau>. set (map (sapply_msg \<tau>) (map (sapply_msg \<sigma>) (M@A))) \<turnstile> sapply_msg \<tau> (sapply_msg \<sigma> t)"
     using "1"(5) Ax by fastforce (*TODO*)
-  then show ?thesis
-    using "1"(1,2) sapply_scomp_distrib_msg sol_def by force (*TODO*)
+  then show ?thesis using 1 sapply_scomp_distrib_msg sol_def by simp
 next
   case (2 M A t)
   thm deduce.HashI assms(2)
@@ -282,32 +300,39 @@ next
     using deduce.SignatureI assms(2) sol_def by simp
 next
   case (7 M1 u v M2 A t)
-  then show ?thesis sorry
+  have b: "insert (sapply_msg \<tau> u) (set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ (\<langle>u, v\<rangle> # A)))) \<turnstile> sapply_msg \<tau> t" using assms(2) 7 by (simp_all add: sol_def)
+  have c: "(\<langle>(sapply_msg \<tau> u), (sapply_msg \<tau> v)\<rangle>) \<in> set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ (\<langle>u, v\<rangle> # A)))" by simp
+  have d: "set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ \<langle>u, v\<rangle> # A)) \<turnstile>  sapply_msg \<tau> t" using b deduce.Proj1[OF deduce.Ax[OF c]] by (rule deduce_cut)
+  have e: "insert (sapply_msg \<tau> v) (set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<langle>u, v\<rangle> # A)))  \<turnstile> sapply_msg \<tau> t" using d by simp
+  have f: "(\<langle>(sapply_msg \<tau> u), (sapply_msg \<tau> v)\<rangle>) \<in> set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<langle>u, v\<rangle> # A)))" by simp
+  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<langle>u, v\<rangle> # A)) \<turnstile>  sapply_msg \<tau> t" using e deduce.Proj2[OF deduce.Ax[OF f]] by (rule deduce_cut)
+  then have "set (map (sapply_msg \<tau>) (( M1 @ \<langle>u, v\<rangle> # M2) @ A)) \<turnstile> sapply_msg \<tau> t" by simp
+  then show ?thesis using 7 sapply_scomp_distrib_msg sol_def by simp
 next
   case (8 M1 u k M2 A t)
-  thm sol_def deduce_constraint.simps
   have 4: "set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> t" and
        5: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> k" using assms(2) 8 by (simp_all add: sol_def)
-  have a: "\<lbrace>sapply_msg \<tau> u\<rbrace>(sapply_msg \<tau> k) \<in> set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A)))" by simp
+  have a: "\<lbrace>sapply_msg \<tau> u\<rbrace>(sapply_msg \<tau> k) \<in> set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A)))" by simp
   have b: "set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> k" using deduce_weaken[OF 5] by (simp add: subsetI)
-  thm a
-  thm deduce.Sdec deduce.Ax[OF a]
-  thm b deduce.Sdec[OF deduce.Ax[OF a] b]
-  thm deduce_cut
-  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A)) \<turnstile>  sapply_msg \<tau> t"
-    using 4 deduce.Sdec[OF deduce.Ax[OF a] b] deduce_cut append_Cons in_set_conv_decomp map_append 
-    by (smt (verit)  append_Cons in_set_conv_decomp list.simps(15,9) map_append
-        sapply_msg_simps(5))
-    (*by (smt (verit) "5" Ax Sdec append_Cons in_set_conv_decomp list.simps(15,9) map_append
-        sapply_msg_simps(5))*)
-
-  then show ?thesis sorry
+  have c: "(insert (sapply_msg \<tau> u) (set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))))) \<turnstile> sapply_msg \<tau> t" using 4 by auto
+  have d: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A)) \<turnstile>  sapply_msg \<tau> u" using 5 by (rule deduce.Sdec[OF deduce.Ax[OF a]]) 
+  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A)) \<turnstile> sapply_msg \<tau> t" using c d by (rule deduce_cut)
+  then show ?thesis using 8 sapply_scomp_distrib_msg sol_def by simp
 next
   case (9 M1 u M2 A t)
-  then show ?thesis sorry
+  thm 9 deduce.Adec
+  have a: "insert (sapply_msg \<tau> u) (set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lparr>u\<rparr>\<iota> # A)))) \<turnstile> sapply_msg \<tau> t" using assms(2) 9 by (simp_all add: sol_def)
+  have b: "(\<lparr>(sapply_msg \<tau> u)\<rparr>\<iota>) \<in> set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lparr>u\<rparr>\<iota> # A)))" by simp
+  have c: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lparr>u\<rparr>\<iota> # A)) \<turnstile> sapply_msg \<tau> u" using deduce.Ax[OF b] by (rule deduce.Adec)
+  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lparr>u\<rparr>\<iota> # A)) \<turnstile> sapply_msg \<tau> t" using a c by (rule deduce_cut)
+  then show ?thesis using 9 sapply_scomp_distrib_msg sol_def by simp
 next
   case (10 M1 u x M2 A t)
-  then show ?thesis sorry
+  have M_set_eq: "set (\<lparr>u\<rparr>(V x) # M1 @ M2) = set (M1 @ \<lparr>u\<rparr>V x # M2)" by auto
+  have "cs = sapply_constraints \<sigma> [(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t]" using 10 by simp
+  then have "\<tau> \<in> sol (sapply_constraints \<sigma> [(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t])" using assms by auto
+  then have "scomp_msg \<tau> \<sigma> \<in> sol [(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t]" by (rule lemma6)
+  then show ?thesis using sol_reorder[OF M_set_eq] 10 by simp
 qed
 
 lemma lemma8: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> \<tau> \<in> sol cs' \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
