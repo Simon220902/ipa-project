@@ -120,6 +120,9 @@ lemma msg_of_term_eq_embed_eq_id[simp]: "msg_of_term_eq \<circ> embed_eq = id"
 lemma msg_of_term_eqs_embed_eqs_id[simp]: "msg_of_term_eqs \<circ> embed_eqs = id"
   using msg_of_term_eq_embed_eq_id by auto
 
+lemma embed_msg_of_term_id_term: "wf_term arity t \<Longrightarrow> embed (msg_of_term t) = t"
+  by simp
+
 lemma embed_msg_of_term_id: "wf_subst arity \<sigma> \<Longrightarrow> embed \<circ> (msg_of_term \<circ> \<sigma>) = \<sigma>"
   by (rule ext) (simp add: wf_subst_def)
 
@@ -269,6 +272,17 @@ lemma sdom_Var_msg[simp]: "sdom_msg Variable = {}"
   by (simp add: sdom_msg_simps)
 lemma svran_Var_msg[simp]: "svran_msg Variable = {}"
   by (simp add: svran_msg_simps)
+
+
+lemma fv_sapply_sdom_svran_msg: "x \<in> fv_msg (sapply_msg \<sigma> t) \<Longrightarrow> x \<in> fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
+proof -
+  assume "x \<in> fv_msg (sapply_msg \<sigma> t)"
+  then have "x \<in> fv (embed (msg_of_term ((embed \<circ> \<sigma>) \<cdot> (embed t))))" by (simp only: fv_msg_def sapply_msg_def)
+  have "wf_term arity ((embed \<circ> \<sigma>) \<cdot> (embed t))" using  wf_term_embed wf_subst_embed  by (rule wf_term_sapply)
+  have "x \<in> fv ((embed \<circ> \<sigma>) \<cdot> (embed t))" using \<open>x \<in> fv (embed (msg_of_term ((embed \<circ> \<sigma>) \<cdot> (embed t))))\<close> by (simp add: embed_msg_of_term_id_term[OF \<open>wf_term arity ((embed \<circ> \<sigma>) \<cdot> (embed t))\<close>])
+  then have \<open>x \<in> fv (embed t) - sdom (embed \<circ> \<sigma>) \<union> svran (embed \<circ> \<sigma>)\<close> by (rule fv_sapply_sdom_svran)
+  then show ?thesis using fv_msg_def sdom_msg_def svran_msg_def by simp
+qed
 
 lemma embed_comp_Variable_upd [simp]: "embed \<circ> Variable(x := t) = Var(x := embed t)"
   by (simp add: fun_eq_iff)

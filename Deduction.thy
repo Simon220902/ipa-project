@@ -401,7 +401,51 @@ fun \<eta>\<^sub>1 :: "constraints \<Rightarrow> nat" where
 fun \<eta>\<^sub>2 :: "constraints \<Rightarrow> nat" where
   "\<eta>\<^sub>2 cs = sum_list (map w cs)"
 
-lemma lemma10: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> fv_constraints (cs @ (sapply_constraints \<sigma> cs')) \<subseteq> fv_constraints (c # cs')" sorry
+
+
+lemma lemma10:
+  assumes "c \<leadsto>\<^sub>1[\<sigma>] cs"
+  shows "fv_constraints (cs @ (sapply_constraints \<sigma> cs')) \<subseteq> fv_constraints (c # cs')"
+  using assms
+proof(cases rule: rer1.cases)
+  case (Unifl t u M A)
+  thm subsetI fv_sapply_sdom_svran_msg
+  have "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> (fv_constraints cs' - sdom_msg \<sigma>) \<union> svran_msg \<sigma>"
+    using fv_sapply_sdom_svran_msg
+    thm fv_constraints.simps
+  then show ?thesis sorry
+next
+  case (Hashl M A t)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Tuplel M A t1 t2)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Symmetricl M A t1 t2)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Publicl M A t1 t2)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Signaturel M A t)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Projl M1 u v M2 A t)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Sdecl M1 u k M2 A t)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Adecl M1 u M2 A t)
+  then show ?thesis using Var_sapply_id_constraints by auto
+next
+  case (Ksub M1 u x M2 A t)
+  then show ?thesis sorry
+qed
+
+
+
+
 lemma lemma11: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> \<sigma> \<noteq> Variable \<Longrightarrow> fv_constraints (cs @ sapply_constraints \<sigma> cs') \<noteq> fv_constraints (c # cs')" sorry
 lemma lemma12: "c \<leadsto>\<^sub>1[Variable] cs \<Longrightarrow> \<eta>\<^sub>2 cs < w c" sorry
 
