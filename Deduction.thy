@@ -214,6 +214,7 @@ inductive rer1 :: "constraint \<Rightarrow> subst \<Rightarrow> constraints \<Ri
 | Sdecl: "((M1 @ \<lbrace>u\<rbrace>k # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>t), ((M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>k)]"
 | Adecl: "((M1 @ \<lparr>u\<rparr>\<iota> # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lparr>u\<rparr>\<iota>#A)\<Zrres>t)]"
 | Ksub:  "((M1 @ \<lparr>u\<rparr>(V x) # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable(x:= \<iota>)] [sapply_constraint (Variable(x:= \<iota>)) ((\<lparr>u\<rparr>(V x)#M1 @ M2)|A\<Zrres>t)]"
+print_theorems
 
 inductive rer :: "constraints \<Rightarrow> subst \<Rightarrow> constraints \<Rightarrow> bool" ("_/ \<leadsto>[_]/ _" [73,73,73]72) where
   Context: "\<lbrakk>c \<leadsto>\<^sub>1[\<sigma>] cs\<rbrakk> \<Longrightarrow> (cs1 @ c # cs2)  \<leadsto>[\<sigma>]  (cs @ sapply_constraints \<sigma> (cs1 @ cs2))"
@@ -235,7 +236,43 @@ definition red :: "constraints \<Rightarrow> subst set" where
 
 text\<open>Assignment 8\<close>
 text\<open>(a)\<close>
-lemma lemma7: "c \<leadsto>\<^sub>1[\<sigma>] cs \<Longrightarrow> \<tau> \<in> sol cs \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol [c]" sorry
+lemma lemma7: 
+  assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<tau> \<in> sol cs"
+  shows "scomp_msg \<tau> \<sigma> \<in> sol [c]"
+proof (cases rule: rer1.cases[OF \<open>c \<leadsto>\<^sub>1[\<sigma>] cs\<close>])
+  case (1 t u M A \<sigma>)
+  thm rer1.Unifl
+  then have "sapply_msg \<sigma> t = sapply_msg \<sigma> u" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> sorry
+  thm unifies_msg_def
+  then show ?thesis sorry
+next
+  case (2 M A t)
+  then show ?thesis sorry
+next
+  case (3 M A t1 t2)
+  then show ?thesis sorry
+next
+  case (4 M A t1 t2)
+  then show ?thesis sorry
+next
+  case (5 M A t1 t2)
+  then show ?thesis sorry
+next
+  case (6 M A t)
+  then show ?thesis sorry
+next
+  case (7 M1 u v M2 A t)
+  then show ?thesis sorry
+next
+  case (8 M1 u k M2 A t)
+  then show ?thesis sorry
+next
+  case (9 M1 u M2 A t)
+  then show ?thesis sorry
+next
+  case (10 M1 u x M2 A t)
+  then show ?thesis sorry
+qed
 
 lemma lemma8: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> \<tau> \<in> sol cs' \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs" sorry
 
