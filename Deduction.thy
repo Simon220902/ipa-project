@@ -381,7 +381,7 @@ fun \<theta> :: "msg \<Rightarrow> nat" where
 | "\<theta> (\<bbar>t\<bbar>\<iota>)    = \<theta> t + \<theta> \<iota> + 1"
 | "\<theta> _ = 1"
 
-fun \<X> ::  "msg \<Rightarrow> nat" where
+fun \<X> ::  "msg \<Rightarrow> nat" where (* TODO THIS IS NOT CHI? WHICH SYMBOL IS IT? MAYBE CHANGE IT TO CHI? *)
   "\<X> (h(t)) =  \<X> t + 1"
 | "\<X> (\<langle>t, u\<rangle>) = \<X> t * \<X> u + 1"
 | "\<X> (\<lbrace>t\<rbrace>k)  = \<X> t + \<theta> k + 1"
@@ -564,19 +564,34 @@ proof(cases rule: rer1.cases)
   ultimately show ?thesis by presburger
 next
   case (Hashl M A t)
-  then show ?thesis sorry
+  have "\<eta>\<^sub>2 cs = \<X>s M * \<theta> t" using Hashl by simp
+  moreover have "w c = \<X>s M * (1 + \<theta> t)" using Hashl by simp
+  ultimately show ?thesis using Hashl \<X>s_pos by auto
+  (*then show ?thesis using Hashl \<X>s_pos by auto (*this also works but I slightly prefer the above...*)*)
 next
   case (Tuplel M A t1 t2)
-  then show ?thesis sorry
+  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2)" using Tuplel by simp
+  moreover have "(\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2) = (\<X>s M * (\<theta> t1 + \<theta> t2))" by algebra
+  moreover have "w c = (\<X>s M * (\<theta> t1 + \<theta> t2 +1))" using Tuplel by simp
+  ultimately  show ?thesis using Tuplel \<X>s_pos by auto
 next
   case (Symmetricl M A t1 t2)
-  then show ?thesis sorry
+  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2)" using Symmetricl by simp
+  moreover have "(\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2) = (\<X>s M * (\<theta> t1 + \<theta> t2))" by algebra
+  moreover have "w c = (\<X>s M * (\<theta> t1 + \<theta> t2 + 1))"  using Symmetricl by simp
+  ultimately  show ?thesis using Symmetricl \<X>s_pos by auto
 next
   case (Publicl M A t1 t2)
-  then show ?thesis sorry
+  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2)" using Publicl by simp
+  moreover have "(\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2) = (\<X>s M * (\<theta> t1 + \<theta> t2))" by algebra
+  moreover have "w c = (\<X>s M * (\<theta> t1 + \<theta> t2 + 1))"  using Publicl by simp
+  ultimately show ?thesis using Publicl \<X>s_pos by auto
 next
   case (Signaturel M A t)
-  then show ?thesis sorry
+  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t) + (\<X>s M * \<theta> \<iota>)" using Signaturel by simp
+  moreover have "(\<X>s M * \<theta> t) + (\<X>s M * \<theta> \<iota>) = (\<X>s M * (\<theta> t + \<theta> \<iota>))" by algebra
+  moreover have "w c = (\<X>s M * (\<theta> t + \<theta> \<iota> + 1))"  using Signaturel by simp
+  ultimately show ?thesis using Signaturel \<X>s_pos by auto
 next
   case (Projl M1 u v M2 A t)
   let ?K = "\<X>s (M1 @ M2) * \<theta> t"
@@ -595,18 +610,90 @@ next
   then show ?thesis using \<eta>\<^sub>2_fact w_fact by simp
 next
   case (Sdecl M1 u k M2 A t)
-  then show ?thesis sorry
+  let ?M = "\<X>s (M1 @ M2)"
+  let ?T = "\<X> u * ?M * \<theta> t"
+  let ?K = "?M * \<theta> k"
+
+  have cs_fact: "\<eta>\<^sub>2 cs = ?T + ?K" using Sdecl by simp
+
+  have "w c = \<X>s (M1 @ \<lbrace>u\<rbrace>k # M2) * \<theta> t" using Sdecl  by simp
+  also have "\<dots> = \<X> (\<lbrace>u\<rbrace>k) * ?M * \<theta> t" by (simp only: \<X>s_middle)
+  also have "\<dots> = ((\<X> u) + \<theta> k + 1) * ?M * \<theta> t" by simp
+  finally have c_fact: "w c = ?T + ?K * \<theta> t + ?M * \<theta> t" using Sdecl add_mult_distrib by auto
+  
+  have "?K \<le> ?K * \<theta> t" using \<theta>_pos[of t] by auto
+  moreover have "0 < ?M * \<theta> t" using \<X>s_pos \<theta>_pos by simp
+  ultimately show ?thesis using cs_fact c_fact by linarith
 next
   case (Adecl M1 u M2 A t)
-  then show ?thesis sorry
+  let ?M = "\<X>s (M1 @ M2)"
+  let ?T = "\<X> u * ?M * \<theta> t"
+
+  have cs_fact: "\<eta>\<^sub>2 cs = ?T" using Adecl by simp
+
+  have "w c = \<X>s (M1 @ \<lparr>u\<rparr>\<iota> # M2) * \<theta> t" using Adecl  by simp
+  also have "\<dots> = \<X> (\<lparr>u\<rparr>\<iota>) * ?M * \<theta> t" by (simp only: \<X>s_middle)
+  also have "\<dots> = ((\<X> u) + 1) * ?M * \<theta> t" by simp
+  finally have c_fact: "w c = ?T + ?M * \<theta> t" using add_mult_distrib by auto
+
+  have "0 < ?M * \<theta> t" using \<X>s_pos \<theta>_pos by simp
+  then show ?thesis using cs_fact c_fact by linarith
 next
   case (Ksub M1 u x M2 A t)
-  then show ?thesis sorry
+  have "(Variable x) \<noteq> ((Variable(x := \<iota>)) x)" by simp
+  then show ?thesis using \<open>Variable = Variable(x := \<iota>)\<close> by simp
 qed
 
 (* Termination *)
-lemma rer_measures: "cs \<leadsto>[\<sigma>] cs' \<Longrightarrow> (cs', cs) \<in> measures [\<eta>\<^sub>1, \<eta>\<^sub>2]"
-  sorry  (* Lemmas 10–12: \<sigma> \<noteq> Var gives \<eta>1 strictly smaller; \<sigma> = Var gives \<eta>\<^sub>1 \<le> and \<eta>\<^sub>2 < *)
+lemma finite_fv_constraint[simp]: "finite (fv_constraint c)"
+proof(cases c)
+  case (Constraint x1 x2 x3)
+  then show ?thesis by (simp add: fv_msg_def)
+qed
+
+lemma finite_fv_constraints[simp]: "finite (fv_constraints cs)"
+  by simp
+
+lemma \<eta>\<^sub>2_append: "\<eta>\<^sub>2 (cs1 @ cs2) = \<eta>\<^sub>2 cs1 + \<eta>\<^sub>2 cs2"
+  by simp
+
+lemma \<eta>\<^sub>2_middle: "\<eta>\<^sub>2 (cs1 @ c # cs2) = w c + \<eta>\<^sub>2 (cs1 @ cs2)"
+  by simp
+
+lemma rer_measures:
+  assumes "cs \<leadsto>[\<sigma>] cs'" 
+  shows "(cs', cs) \<in> measures [\<eta>\<^sub>1, \<eta>\<^sub>2]"
+  using assms
+proof (cases rule: rer.cases)
+  case (Context c cs'_first cs1 cs2)
+  have subeq: "fv_constraints cs' \<subseteq> fv_constraints cs"
+      using lemma10[OF \<open>c \<leadsto>\<^sub>1[\<sigma>] cs'_first\<close>, of "cs1 @ cs2"] Context by auto
+  then show ?thesis
+  proof(cases "\<sigma> = Variable")
+    case True
+    have "\<eta>\<^sub>1 cs' \<le> \<eta>\<^sub>1 cs" using card_mono[OF finite_fv_constraints subeq] by auto
+    then show ?thesis
+    proof(rule measures_lesseq)
+      have "c \<leadsto>\<^sub>1[Variable] cs'_first" using True Context by simp
+      then have "\<eta>\<^sub>2 cs'_first < w c" by (rule lemma12)
+
+      have "sapply_constraints \<sigma> (cs1 @ cs2) = (cs1 @ cs2)"
+        using True Var_sapply_id_constraints by simp
+      then have "\<eta>\<^sub>2 cs'_first + \<eta>\<^sub>2 (sapply_constraints \<sigma> (cs1 @ cs2)) < w c + \<eta>\<^sub>2 (cs1 @ cs2)"
+        using \<open>\<eta>\<^sub>2 cs'_first < w c\<close> by simp
+      then have "\<eta>\<^sub>2 cs' < \<eta>\<^sub>2 cs" using Context \<eta>\<^sub>2_append \<eta>\<^sub>2_middle by simp
+      then show "(cs', cs) \<in> measures [\<eta>\<^sub>2]" by simp
+    qed
+  next
+    case False
+    have "fv_constraints cs' \<noteq> fv_constraints cs"
+      using lemma11[OF \<open>c \<leadsto>\<^sub>1[\<sigma>] cs'_first\<close> False, of "cs1 @ cs2"] Context by auto
+    then have sub: "fv_constraints cs' \<subset> fv_constraints cs" using subeq by auto
+    have "\<eta>\<^sub>1 cs' < \<eta>\<^sub>1 cs"
+      using psubset_card_mono[OF finite_fv_constraints] sub by auto
+    then show ?thesis by simp
+  qed
+qed
 
 lemma theorem5: "wf {(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}"
   by (rule wf_subset[OF wf_measures]) (auto intro: rer_measures)
