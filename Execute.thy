@@ -39,38 +39,101 @@ fun exec_rer1 :: "constraint \<Rightarrow> (constraints \<times> subst) list" wh
 fun exec_rer :: "constraints \<Rightarrow> (constraints \<times> subst) list" where
   "exec_rer in_cs = [(cs@(sapply_constraints \<sigma> (xs@ys)), \<sigma>). (xs, y, ys) \<leftarrow> splits in_cs, (cs, \<sigma>) \<leftarrow> exec_rer1 y]"
 
-text\<open>(b)\<close>
-(*
+lemma splits_helper_append: "(xs, y, ys) \<in> set (splits_helper acc l) \<Longrightarrow> acc @ l = xs @ y # ys"
+  by (induction acc l rule: splits_helper.induct) auto
 
-(* The naive implementation took forever, instead of finding all, we inspect one at a time until we have found a solution*)
-function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
-  "search cs = (if is_simple cs
-                then Some (cs, Variable)
-                else case [(cs', scomp_msg \<tau> \<sigma>). (cs'', \<sigma>) \<leftarrow> exec_rer cs, Some (cs', \<tau>) \<leftarrow> [search cs'']] of
-                       [] \<Rightarrow> None
-                       | x#xs \<Rightarrow> Some x)"
- by pat_completeness auto
-termination search
-  apply (relation "{(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}")
-  (* goal 1: wf, which is Theorem 5;
-     goal 2: needs  (cs'', \<sigma>) \<in> set (exec_rer cs) \<Longrightarrow> cs ⇝[\<sigma>] cs''  (soundness of 9a) *)
-  sorry
-*)
+lemma splits_append: "(xs, y, ys) \<in> set (splits l) \<Longrightarrow> l = xs @ y # ys"
+  using splits_helper_append[of xs y ys "[]" l] by simp
+
+lemma exec_Unifl_sound: "(cs, \<sigma>) \<in> set (exec_Unifl c) \<Longrightarrow> c \<leadsto>\<^sub>1[\<sigma>] cs"
+  by (induction c rule: exec_Unifl.induct) (auto intro: rer1.Unifl)
+
+lemma exec_composition_sound: "(cs, \<sigma>) \<in> set (exec_composition c) \<Longrightarrow> c \<leadsto>\<^sub>1[\<sigma>] cs"
+  by (induction c rule: exec_composition.induct)
+     (auto intro: rer1.Hashl rer1.Tuplel rer1.Symmetricl rer1.Publicl rer1.Signaturel)
+
+lemma exec_analysis_rule_sound: "(cs, \<sigma>) \<in> set (exec_analysis_rule M1 m M2 A t) \<Longrightarrow> ((M1 @ m # M2) | A \<Zrres> t) \<leadsto>\<^sub>1[\<sigma>] cs"
+  by (induction M1 m M2 A t rule: exec_analysis_rule.induct)
+     (auto intro: rer1.Projl rer1.Sdecl rer1.Adecl rer1.Ksub simp del: sapply_constraint.simps)
+
+lemma exec_analysis_rules_sound:
+  assumes "(cs, \<sigma>) \<in> set (exec_analysis_rules c)"
+  shows "c \<leadsto>\<^sub>1[\<sigma>] cs"
+  using assms
+proof(cases c)
+  case (Constraint M A t)
+  then obtain M1 m M2
+    where split: "(M1, m, M2) \<in> set (splits M)" and step: "(cs, \<sigma>) \<in> set (exec_analysis_rule M1 m M2 A t)" using assms by auto
+  have "M = M1 @ m # M2" using split by (rule splits_append)
+  then show ?thesis using exec_analysis_rule_sound[OF step] Constraint by simp
+qed
+
+
+lemma exec_rer1_sound:
+  assumes "(cs, \<sigma>) \<in> set (exec_rer1 c)"
+  shows "c \<leadsto>\<^sub>1[\<sigma>] cs"
+proof(cases c)
+  case (Constraint M A t)
+  have three_sets: "(cs, \<sigma>) \<in> set (exec_Unifl c) \<union> set (exec_composition c) \<union> set (exec_analysis_rules c)" using assms by simp
+  then show ?thesis
+  proof(rule UnE)
+    assume "(cs, \<sigma>) \<in> set (exec_Unifl c) \<union> set (exec_composition c)"
+    then show ?thesis
+    proof(rule UnE)
+      assume "(cs, \<sigma>) \<in> set (exec_Unifl c)"
+      then show ?thesis by (rule exec_Unifl_sound)
+    next
+      assume "(cs, \<sigma>) \<in> set (exec_composition c)"
+      then show ?thesis by (rule exec_composition_sound)
+    qed
+  next
+    assume "(cs, \<sigma>) \<in> set (exec_analysis_rules c)"
+    then show ?thesis by (rule exec_analysis_rules_sound)
+  qed
+qed
+
+
+lemma exec_rer_sound: "(cs', \<sigma>) \<in> set (exec_rer cs) \<Longrightarrow> cs \<leadsto>[\<sigma>] cs'"
+proof -
+  assume "(cs', \<sigma>) \<in> set (exec_rer cs)"
+  then obtain xs y ys cs0
+    where "(xs, y, ys) \<in> set (splits cs)"  "(cs0, \<sigma>) \<in> set (exec_rer1 y)"
+          and cs'_is: "cs' = cs0 @ sapply_constraints \<sigma> (xs @ ys)" by auto
+  have "y \<leadsto>\<^sub>1[\<sigma>] cs0" using \<open>(cs0, \<sigma>) \<in> set (exec_rer1 y)\<close> by (rule exec_rer1_sound)
+  then have "(xs @ y # ys) \<leadsto>[\<sigma>] (cs0 @ sapply_constraints \<sigma> (xs @ ys))" by (rule rer.Context)
+  moreover have "cs = xs @ y # ys" using \<open>(xs, y, ys) \<in> set (splits cs)\<close> by (rule splits_append)
+  ultimately show ?thesis using cs'_is by simp
+qed
+
+
+text\<open>(b)\<close>
 fun find_map :: "('a \<Rightarrow> 'b option) \<Rightarrow> 'a list \<Rightarrow> 'b option" where
   "find_map f [] = None"
 | "find_map f (x # xs) = (case f x of Some y \<Rightarrow> Some y | None \<Rightarrow> find_map f xs)"
 
 lemma find_map_cong [fundef_cong]:
   "xs = ys \<Longrightarrow> (\<And>x. x \<in> set ys \<Longrightarrow> f x = g x) \<Longrightarrow> find_map f xs = find_map g ys"
-  sorry
+proof(induction ys arbitrary: xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a ys)
+  then show ?case by (cases "f a") (simp_all add: Cons)
+qed
 
 function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
   "search cs = (if is_simple cs then Some (cs, Variable)
                 else find_map (\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs''))
                               (exec_rer cs))"
   by pat_completeness auto
-termination sorry
-
+termination
+proof (relation "{(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}")
+  show "wf {(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}" by (rule theorem5)
+next
+  fix cs x cs'' \<sigma>
+  assume "\<not> is_simple cs" "x \<in> set (exec_rer cs)" "(cs'', \<sigma>) = x" (* the fact that it isn't simple is not necessary *)
+  then show "(cs'', cs) \<in> {(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}" using exec_rer_sound by fast
+qed
 
 text\<open>(c)\<close>
 (* Constants *)
