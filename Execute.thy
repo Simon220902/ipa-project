@@ -105,13 +105,12 @@ proof -
   ultimately show ?thesis using cs'_is by simp
 qed
 
-
 text\<open>(b)\<close>
 fun find_map :: "('a \<Rightarrow> 'b option) \<Rightarrow> 'a list \<Rightarrow> 'b option" where
   "find_map f [] = None"
 | "find_map f (x # xs) = (case f x of Some y \<Rightarrow> Some y | None \<Rightarrow> find_map f xs)"
 
-lemma find_map_cong [fundef_cong]:
+lemma find_map_cong[fundef_cong]: (* TODO Think about this fundef_cong... I don't really see a way around it...*)
   "xs = ys \<Longrightarrow> (\<And>x. x \<in> set ys \<Longrightarrow> f x = g x) \<Longrightarrow> find_map f xs = find_map g ys"
 proof(induction ys arbitrary: xs)
   case Nil
@@ -119,6 +118,26 @@ proof(induction ys arbitrary: xs)
 next
   case (Cons a ys)
   then show ?case by (cases "f a") (simp_all add: Cons)
+qed
+
+lemma find_map_Some: "find_map f xs = Some y \<Longrightarrow> \<exists> x \<in> set xs. f x = Some y"
+proof(induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons x xs')
+  thm option.splits Cons
+  then show ?case
+  proof(cases "f x")
+    case None
+    thm Cons None
+    then have "find_map f xs' = Some y" using Cons.prems by auto
+    then have "\<exists>x\<in>set xs'. f x = Some y" by (rule Cons.IH)
+    then show ?thesis by auto
+  next
+    case (Some a)
+    then show ?thesis using Cons by auto
+  qed
 qed
 
 function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
@@ -181,8 +200,35 @@ value "let nspk = [nspk1_c,nspk2_c,nspk3_c,nspk4_c,nspk5_c] in final_\<sigma> ns
 
 text\<open>Assignment 10\<close>
 text\<open>(a)\<close>
-lemma exec_soundness: "search cs = Some (cs', \<sigma>) \<Longrightarrow> cs \<leadsto>*[\<sigma>] cs' \<and> is_simple cs'" sorry
+lemma exec_soundness: "search cs = Some (cs', \<sigma>) \<Longrightarrow> cs \<leadsto>*[\<sigma>] cs' \<and> is_simple cs'"
+proof(induction cs arbitrary: cs' \<sigma> rule: search.induct)
+  case (1 cs)
+  then show ?case
+  proof(cases "is_simple cs")
+    case True
+    then have "search cs = Some (cs, Variable)" by simp
+    then have "cs' = cs" and "\<sigma> = Variable" using \<open>search cs = Some (cs', \<sigma>)\<close> by auto
+    then have "cs \<leadsto>*[\<sigma>] cs'" using rer_star.i by simp
+    then show ?thesis  using True \<open>cs' = cs\<close> by simp
+  next
+    case False
+    have "find_map (\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs'')) (exec_rer cs) = Some (cs', \<sigma>)" using 1 False by simp
+    then obtain cs'' \<rho> \<tau>
+      where set_exec_rer: "(cs'', \<rho>) \<in> set (exec_rer cs)"
+        and search_some: "search cs'' = Some (cs', \<tau>)"
+        and sigma_scomp: "\<sigma> = scomp_msg \<tau> \<rho>"
+      by (auto dest: find_map_Some)
+    then have "cs'' \<leadsto>*[\<tau>] cs'" and "is_simple cs'"
+      using 1(1)[OF False set_exec_rer refl[of "(cs'', \<rho>)"] search_some] by auto
+    thm exec_rer_sound rer_star.ii
+    have "cs \<leadsto>[\<rho>] cs''" using set_exec_rer by (rule exec_rer_sound)
+    then have "cs \<leadsto>*[scomp_msg \<tau> \<rho>] cs'" using \<open>cs'' \<leadsto>*[\<tau>] cs'\<close> by (rule rer_star.ii)
+    then show ?thesis using \<open>is_simple cs'\<close> sigma_scomp by simp
+  qed
+qed
 
 text\<open>(b)\<close>
-lemma exec_completeness: "cs \<leadsto>*[\<sigma>] cs' \<Longrightarrow> is_simple cs' \<Longrightarrow> search cs = Some (cs', \<sigma>)" sorry
+lemma exec_completeness: "cs \<leadsto>*[\<sigma>] cs' \<Longrightarrow> is_simple cs' \<Longrightarrow>\<exists>cs' \<sigma>. search cs = Some (cs', \<sigma>)"
+  sorry
+
 end
