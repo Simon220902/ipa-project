@@ -228,7 +228,150 @@ proof(induction cs arbitrary: cs' \<sigma> rule: search.induct)
 qed
 
 text\<open>(b)\<close>
-lemma exec_completeness: "cs \<leadsto>*[\<sigma>] cs' \<Longrightarrow> is_simple cs' \<Longrightarrow>\<exists>cs' \<sigma>. search cs = Some (cs', \<sigma>)"
-  sorry
+lemma splits_helper_complete: "(acc @ xs, y, ys) \<in> set (splits_helper acc (xs @ y # ys))"
+proof(induction xs arbitrary: acc)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a xs)
+  show ?case using Cons[where ?acc = "acc @ [a]"] by auto
+qed
+
+lemma splits_complete: "(xs, y, ys) \<in> set (splits (xs @ y # ys))"
+  using splits_helper_complete[of "[]" xs y ys] by auto
+
+lemma in_set_concat_map: "y \<in> set (f x) \<Longrightarrow> x \<in> set xs \<Longrightarrow> y \<in> set (concat (map f xs))"
+  by auto
+
+lemma exec_rer1_complete:
+  assumes "c \<leadsto>\<^sub>1[\<sigma>] cs"
+  shows "(cs, \<sigma>) \<in> set (exec_rer1 c)"
+  using assms
+proof(cases rule: rer1.cases)
+  case (Unifl t u M A)
+  thm Unifl in_set_concat_map
+  let ?f = "\<lambda>u. case unify_msg [(t, u)] of None \<Rightarrow> [] | Some \<sigma> \<Rightarrow> [([], \<sigma>)]"
+  have eq: "exec_Unifl (M | A \<Zrres> t) = concat (map ?f (M @ A))"
+    using Unifl by (cases t) simp_all
+  have "([], \<sigma>) \<in> set (?f u)" using Unifl by simp
+  then have "([], \<sigma>) \<in> set (concat (map ?f (M @ A)))"
+    using Unifl(4) by (rule in_set_concat_map)
+  then show ?thesis using Unifl eq by auto
+next
+  case (Hashl M A t)
+  then show ?thesis using Hashl by simp
+next
+  case (Tuplel M A t1 t2)
+  then show ?thesis using Tuplel by simp
+next
+  case (Symmetricl M A t1 t2)
+  then show ?thesis using Symmetricl by simp
+next
+  case (Publicl M A t1 t2)
+  then show ?thesis using Publicl by simp
+next
+  case (Signaturel M A t)
+  then show ?thesis using Signaturel by simp
+next
+  case (Projl M1 u v M2 A t)
+  (*TODO maybe extract to a helper lemma*)
+  let ?t' = "\<langle>u, v\<rangle>" (*The rest of the proofs will be identical, just with a new ?t' and using their corresponding rule to Projl *)
+  let ?M = "(M1 @ ?t' # M2)"
+  let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
+  have "(M1,  ?t', M2) \<in> set (splits ?M)" by (rule splits_complete)
+  have "(cs, \<sigma>) \<in> set (exec_analysis_rule M1 ?t' M2 A t)" using Projl by simp
+  then have "(cs, \<sigma>) \<in> set (?f (M1,  ?t', M2))" by simp
+  then have "(cs, \<sigma>) \<in> set (concat (map ?f (splits ?M)))" using \<open>(M1, ?t', M2) \<in> set (splits ?M)\<close> by (rule in_set_concat_map)
+  then show ?thesis using Projl by simp
+next
+  case (Sdecl M1 u k M2 A t)
+  let ?t' = "\<lbrace>u\<rbrace>k"
+  let ?M = "(M1 @ ?t' # M2)"
+  let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
+  have "(M1,  ?t', M2) \<in> set (splits ?M)" by (rule splits_complete)
+  have "(cs, \<sigma>) \<in> set (exec_analysis_rule M1 ?t' M2 A t)" using Sdecl by simp
+  then have "(cs, \<sigma>) \<in> set (?f (M1,  ?t', M2))" by simp
+  then have "(cs, \<sigma>) \<in> set (concat (map ?f (splits ?M)))" using \<open>(M1, ?t', M2) \<in> set (splits ?M)\<close> by (rule in_set_concat_map)
+  then show ?thesis using Sdecl by simp
+next
+  case (Adecl M1 u M2 A t)
+  let ?t' = "\<lparr>u\<rparr>\<iota>"
+  let ?M = "(M1 @ ?t' # M2)"
+  let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
+  have "(M1,  ?t', M2) \<in> set (splits ?M)" by (rule splits_complete)
+  have "(cs, \<sigma>) \<in> set (exec_analysis_rule M1 ?t' M2 A t)" using Adecl by simp
+  then have "(cs, \<sigma>) \<in> set (?f (M1,  ?t', M2))" by simp
+  then have "(cs, \<sigma>) \<in> set (concat (map ?f (splits ?M)))" using \<open>(M1, ?t', M2) \<in> set (splits ?M)\<close> by (rule in_set_concat_map)
+  then show ?thesis using Adecl by simp
+next
+  case (Ksub M1 u x M2 A t)
+  let ?t' = "\<lparr>u\<rparr>V x"
+  let ?M = "(M1 @ ?t' # M2)"
+  let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
+  have "(M1,  ?t', M2) \<in> set (splits ?M)" by (rule splits_complete)
+  have "(cs, \<sigma>) \<in> set (exec_analysis_rule M1 ?t' M2 A t)" using Ksub by simp
+  then have "(cs, \<sigma>) \<in> set (?f (M1,  ?t', M2))" by simp
+  then have "(cs, \<sigma>) \<in> set (concat (map ?f (splits ?M)))" using \<open>(M1, ?t', M2) \<in> set (splits ?M)\<close> by (rule in_set_concat_map)
+  then show ?thesis using Ksub by simp
+qed
+
+lemma exec_rer_complete:
+  assumes "cs \<leadsto>[\<sigma>] cs'"
+  shows "(cs', \<sigma>) \<in> set (exec_rer cs)"
+  using assms
+proof(cases rule: rer.cases)
+  case (Context c cs cs1 cs2)
+  let ?f = "(\<lambda>(xs, y, ys). map (\<lambda>(cs, \<sigma>). (cs @ sapply_constraints \<sigma> (xs @ ys), \<sigma>)) (exec_rer1 y))"
+  let ?CS = "cs1 @ c # cs2"
+  have "(cs1, c, cs2) \<in> set (splits ?CS)" by (rule splits_complete)
+  have "(cs, \<sigma>) \<in> set (exec_rer1 c)" using Context(3) by (rule exec_rer1_complete)
+  then have "(cs', \<sigma>) \<in> set (?f (cs1, c, cs2))" using Context by auto
+  then have "(cs', \<sigma>) \<in> set (concat (map ?f (splits ?CS)))" using \<open>(cs1, c, cs2) \<in> set (splits ?CS)\<close> by (rule in_set_concat_map)
+  then show ?thesis using Context by simp
+qed
+
+
+lemma find_map_None: "x \<in> set xs \<Longrightarrow> f x \<noteq> None \<Longrightarrow> find_map f xs \<noteq> None"
+proof(induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a xs)
+  then show ?case
+  proof(cases "f a")
+    case None
+    then show ?thesis using Cons by auto
+  next
+    case (Some a)
+    then show ?thesis using Cons by auto
+  qed
+qed
+
+lemma exec_completeness:
+  assumes "cs \<leadsto>*[\<sigma>] cs'" "is_simple cs'"
+  shows "\<exists>cs'' \<sigma>'. search cs = Some (cs'', \<sigma>')"
+  using assms
+proof(induction cs \<sigma> cs' rule: rer_star.induct)
+  case (i cs)
+  then show ?case by simp
+next
+  case (ii cs \<sigma> cs'' \<tau> cs')
+  let ?f = "(\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs''))"
+
+  have "\<exists>cs''a \<sigma>'. search cs'' = Some (cs''a, \<sigma>')" using ii(4) by (rule ii(3))
+  then obtain cs''a \<sigma>' where "search cs'' = Some (cs''a, \<sigma>')" by auto
+  then have "?f (cs'', \<sigma>) \<noteq> None" by simp
+  have "(cs'', \<sigma>) \<in> set (exec_rer cs)" using ii(1) by (rule exec_rer_complete)
+  then have "find_map ?f (exec_rer cs) \<noteq> None" using \<open>?f (cs'', \<sigma>) \<noteq> None\<close> by (rule find_map_None)
+  then show ?case
+  proof(cases "is_simple cs")
+    case True
+    then show ?thesis by auto
+  next
+    case False
+    then have "search cs \<noteq> None" using \<open>find_map ?f (exec_rer cs) \<noteq> None\<close> by simp
+    then show ?thesis by simp
+  qed
+qed
 
 end
