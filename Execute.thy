@@ -110,7 +110,7 @@ fun find_map :: "('a \<Rightarrow> 'b option) \<Rightarrow> 'a list \<Rightarrow
   "find_map f [] = None"
 | "find_map f (x # xs) = (case f x of Some y \<Rightarrow> Some y | None \<Rightarrow> find_map f xs)"
 
-lemma find_map_cong[fundef_cong]: (* TODO Think about this fundef_cong... I don't really see a way around it...*)
+lemma find_map_cong[fundef_cong]:
   "xs = ys \<Longrightarrow> (\<And>x. x \<in> set ys \<Longrightarrow> f x = g x) \<Longrightarrow> find_map f xs = find_map g ys"
 proof(induction ys arbitrary: xs)
   case Nil
@@ -140,9 +140,10 @@ next
   qed
 qed
 
+
 function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
   "search cs = (if is_simple cs then Some (cs, Variable)
-                else find_map (\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs''))
+                else (find_map (\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs'')))
                               (exec_rer cs))"
   by pat_completeness auto
 termination
@@ -274,7 +275,7 @@ next
   then show ?thesis using Signaturel by simp
 next
   case (Projl M1 u v M2 A t)
-  (*TODO maybe extract to a helper lemma*)
+  thm Projl
   let ?t' = "\<langle>u, v\<rangle>" (*The rest of the proofs will be identical, just with a new ?t' and using their corresponding rule to Projl *)
   let ?M = "(M1 @ ?t' # M2)"
   let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
@@ -285,6 +286,7 @@ next
   then show ?thesis using Projl by simp
 next
   case (Sdecl M1 u k M2 A t)
+  thm Sdecl
   let ?t' = "\<lbrace>u\<rbrace>k"
   let ?M = "(M1 @ ?t' # M2)"
   let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
@@ -329,7 +331,6 @@ proof(cases rule: rer.cases)
   then have "(cs', \<sigma>) \<in> set (concat (map ?f (splits ?CS)))" using \<open>(cs1, c, cs2) \<in> set (splits ?CS)\<close> by (rule in_set_concat_map)
   then show ?thesis using Context by simp
 qed
-
 
 lemma find_map_None: "x \<in> set xs \<Longrightarrow> f x \<noteq> None \<Longrightarrow> find_map f xs \<noteq> None"
 proof(induction xs)

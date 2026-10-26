@@ -248,7 +248,7 @@ proof (rule subsetI)
 qed
 
 (* TODO: Go back to this (simon note: maybe try nested cases about svran on either... this should also be able to give contradiction, though maybe in an easier format to extract a helper lemma)*)
-lemma svran_scomp: "svran (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> svran \<sigma>\<union> svran \<tau>"
+lemma svran_scomp: "svran (\<sigma> \<circ>\<^sub>S \<tau>) \<subseteq> svran \<sigma> \<union> svran \<tau>"
 proof (rule subsetI)
   fix y
   assume "y \<in> svran (\<sigma> \<circ>\<^sub>S \<tau>)"
@@ -988,10 +988,8 @@ next
     then show ?thesis
     proof (cases "Var x = t")
       case True
-      thm 2(2)[OF x_in_fv_t True] 2(3) unify.simps
       have "unify U' = Some \<sigma>" using True 2(3) by auto
       then have big_fact: "fv_eqs (sapply_eqs \<sigma> U') \<subseteq> fv_eqs U' \<and> sdom \<sigma> \<subseteq> fv_eqs U' \<and> svran \<sigma> \<subseteq> fv_eqs U'" using  2(2)[OF x_in_fv_t True] by simp
-      thm fv_sapply_sdom_svran
       
       have "fv_eqs (sapply_eqs \<sigma> ?U) = fv (\<sigma> \<cdot> Var x) \<union> fv_eqs (sapply_eqs \<sigma> U')" using True by auto
       also have "\<dots> \<subseteq> {x} - sdom \<sigma> \<union> svran \<sigma> \<union> fv_eqs (sapply_eqs \<sigma> U')"
@@ -1059,7 +1057,6 @@ next
     from scomp_lifted_some[OF this] obtain \<sigma>' where \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close> and \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by auto
     have IH: "sdom \<sigma>' \<inter> svran \<sigma>' = {}" by (rule 2(1)[OF x_not_in_fv_t  \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>])
     have t_neq_x: "Var x \<noteq> t" using x_not_in_fv_t by auto
-    thm lemma3_i_ii_iii[OF \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>]  fv_eqs_sapply_single[OF x_not_in_fv_t]
     have "svran \<sigma>' \<subseteq> fv_eqs (sapply_eqs (Var(x := t)) U')"
       using lemma3_i_ii_iii[OF \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>] by auto
     also have "\<dots> \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
@@ -1097,7 +1094,7 @@ next
         then show ?thesis using z_dom_cases by auto
       qed
       obtain y where y_dom: "y \<in> sdom \<sigma>" and z_y: "z \<in> fv (\<sigma> y)"
-        using z_ran svran_def by fast (* TODO *)
+        using z_ran svran_def by fast
       have z_ran': "z \<in> svran \<sigma>'"
       proof (cases "y = x")
         case True
@@ -1107,8 +1104,8 @@ next
       next
         case False
         then have "\<sigma> y = \<sigma>' y" by (simp add: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
-        then have "y \<in> sdom \<sigma>'" using sdom_def z_dom' z_y by fastforce (*TODO*)
-        then show ?thesis using svran_def \<open>\<sigma> y = \<sigma>' y\<close> z_y by fastforce(*TODO*)
+        then have "y \<in> sdom \<sigma>'" using y_dom by (simp add: sdom_def)
+        then show ?thesis using \<open>\<sigma> y = \<sigma>' y\<close> z_y by (auto simp: svran_def)
       qed
       show False using z_dom' z_ran' IH by auto
     qed

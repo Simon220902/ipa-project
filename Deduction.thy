@@ -176,16 +176,16 @@ proof -
   assume "\<sigma> \<in> sol cs"
   then have "\<sigma> \<in> {\<sigma>. \<forall>c \<in> set (sapply_constraints \<sigma> cs).  deduce_constraint c}" by (simp only: sol_def)
   then have "\<sigma> \<in> {\<sigma>. \<forall>c \<in> set (sapply_constraints Variable (sapply_constraints \<sigma> cs)).  deduce_constraint c}" by (simp only: Var_sapply_id_constraints)
-  then show ?thesis using sol_def by blast (*TODO*)
+  then show ?thesis by (auto simp: sol_def)
 qed
 
 lemma sol_sapply_constraints_backwards: "Variable \<in> sol (sapply_constraints \<sigma> cs) \<Longrightarrow> \<sigma> \<in> sol cs"
 proof -
   assume "Variable \<in> sol (sapply_constraints \<sigma> cs)"
-  thm sol_def Var_sapply_id_constraints
   then have "Variable \<in> {\<sigma>'. \<forall>c\<in>set (sapply_constraints \<sigma>' (sapply_constraints \<sigma> cs)). deduce_constraint c}" by (simp only: sol_def)
-  then show ?thesis using sol_def
-    by (metis (no_types, lifting) ext CollectD CollectI Var_sapply_id_constraints) (*TODO*)
+  then have "\<forall>c\<in>set (sapply_constraints Variable (sapply_constraints \<sigma> cs)). deduce_constraint c" by (rule CollectD)
+  then have "\<forall>c\<in>set (sapply_constraints \<sigma> cs). deduce_constraint c" by (simp only: Var_sapply_id_constraints)
+  then show ?thesis by (simp add: sol_def)
 qed
 
 lemma lemma6: "\<tau> \<in> sol (sapply_constraints \<sigma> cs) \<Longrightarrow> scomp_msg \<tau> \<sigma> \<in> sol cs"
@@ -267,91 +267,105 @@ proof -
   then show ?thesis by (simp add: sol_def)
 qed
 
-lemma lemma7: (*TODO FIX CASES NAMES*)
+lemma lemma7:
   assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<tau> \<in> sol cs"
   shows "scomp_msg \<tau> \<sigma> \<in> sol [c]"
   using assms
-proof (cases rule: rer1.cases[OF \<open>c \<leadsto>\<^sub>1[\<sigma>] cs\<close>])
-  case (1 t u M A \<sigma>)
-  thm rer1.Unifl
+proof (cases rule: rer1.cases)
+  case (Unifl t u M A)
   then have "sapply_msg \<sigma> t = sapply_msg \<sigma> u" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> single_unify_msg by simp
-  then have "\<forall>\<tau>. set (map (sapply_msg \<tau>) (map (sapply_msg \<sigma>) (M@A))) \<turnstile> sapply_msg \<tau> (sapply_msg \<sigma> t)"
-    using "1"(5) Ax by fastforce (*TODO*)
-  then show ?thesis using 1 sapply_scomp_distrib_msg sol_def by simp
+  then have "\<forall>\<tau>. set (map (sapply_msg \<tau>) (map (sapply_msg \<sigma>) (M@A))) \<turnstile> sapply_msg \<tau> (sapply_msg \<sigma> t)" using Unifl deduce.Ax by auto
+  then show ?thesis using Unifl sapply_scomp_distrib_msg sol_def by simp
 next
-  case (2 M A t)
-  thm deduce.HashI assms(2)
+  case (Hashl M A t)
   then show ?thesis
     using deduce.HashI assms(2) sol_def by simp
 next
-  case (3 M A t1 t2)
+  case (Tuplel M A t1 t2)
   then show ?thesis 
     using deduce.TupleI assms(2) sol_def by simp
 next
-  case (4 M A t1 t2)
-  then show ?thesis
+  case (Symmetricl M A t1 t2)
+  then show ?thesis 
     using deduce.SymmetricI assms(2) sol_def by simp
 next
-  case (5 M A t1 t2)
-  then show ?thesis
+  case (Publicl M A t1 t2)
+  then show ?thesis 
     using deduce.PublicI assms(2) sol_def by simp
 next
-  case (6 M A t)
-  then show ?thesis
+  case (Signaturel M A t)
+  then show ?thesis 
     using deduce.SignatureI assms(2) sol_def by simp
 next
-  case (7 M1 u v M2 A t)
-  have b: "insert (sapply_msg \<tau> u) (set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ (\<langle>u, v\<rangle> # A)))) \<turnstile> sapply_msg \<tau> t" using assms(2) 7 by (simp_all add: sol_def)
-  have c: "(\<langle>(sapply_msg \<tau> u), (sapply_msg \<tau> v)\<rangle>) \<in> set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ (\<langle>u, v\<rangle> # A)))" by simp
-  have d: "set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ \<langle>u, v\<rangle> # A)) \<turnstile>  sapply_msg \<tau> t" using b deduce.Proj1[OF deduce.Ax[OF c]] by (rule deduce_cut)
-  have e: "insert (sapply_msg \<tau> v) (set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<langle>u, v\<rangle> # A)))  \<turnstile> sapply_msg \<tau> t" using d by simp
-  have f: "(\<langle>(sapply_msg \<tau> u), (sapply_msg \<tau> v)\<rangle>) \<in> set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<langle>u, v\<rangle> # A)))" by simp
-  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<langle>u, v\<rangle> # A)) \<turnstile>  sapply_msg \<tau> t" using e deduce.Proj2[OF deduce.Ax[OF f]] by (rule deduce_cut)
-  then have "set (map (sapply_msg \<tau>) (( M1 @ \<langle>u, v\<rangle> # M2) @ A)) \<turnstile> sapply_msg \<tau> t" by simp
-  then show ?thesis using 7 sapply_scomp_distrib_msg sol_def by simp
+  case (Projl M1 u v M2 A t)
+  let ?u' = "sapply_msg \<tau> u"
+  let ?v' = "sapply_msg \<tau> v"
+  let ?t' = "sapply_msg \<tau> t"
+  let ?H = "set (map (sapply_msg \<tau>) ((v # M1 @ M2) @ (\<langle>u, v\<rangle> # A)))"
+  let ?H' = "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<langle>u, v\<rangle> # A))"
+  let ?H'' = "set (map (sapply_msg \<tau>) (( M1 @ \<langle>u, v\<rangle> # M2) @ A))"
+
+  have tuple_u_v_in_M: "(\<langle>?u', ?v'\<rangle>) \<in> ?H" by simp
+  have tuple_u_v_in_M': "(\<langle>?u', ?v'\<rangle>) \<in> ?H'" by simp
+
+  have "insert ?u' ?H \<turnstile> ?t'" using assms(2) Projl by (simp_all add: sol_def)
+  then have "?H \<turnstile>  ?t'" using deduce.Proj1[OF deduce.Ax[OF tuple_u_v_in_M]] by (rule deduce_cut)
+  then have "insert ?v' ?H'  \<turnstile> ?t'" by simp
+  then have "?H' \<turnstile>  ?t' " using deduce.Proj2[OF deduce.Ax[OF tuple_u_v_in_M']] by (rule deduce_cut)
+  then have "?H'' \<turnstile> ?t'" by simp
+  then show ?thesis using Projl sapply_scomp_distrib_msg sol_def by simp
 next
-  case (8 M1 u k M2 A t)
-  have 4: "set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> t" and
-       5: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> k" using assms(2) 8 by (simp_all add: sol_def)
-  have a: "\<lbrace>sapply_msg \<tau> u\<rbrace>(sapply_msg \<tau> k) \<in> set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A)))" by simp
-  have b: "set (map (sapply_msg \<tau>) ((u # M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))) \<turnstile> sapply_msg \<tau> k" using deduce_weaken[OF 5] by (simp add: subsetI)
-  have c: "(insert (sapply_msg \<tau> u) (set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lbrace>u\<rbrace>k # A))))) \<turnstile> sapply_msg \<tau> t" using 4 by auto
-  have d: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A)) \<turnstile>  sapply_msg \<tau> u" using 5 by (rule deduce.Sdec[OF deduce.Ax[OF a]]) 
-  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A)) \<turnstile> sapply_msg \<tau> t" using c d by (rule deduce_cut)
-  then show ?thesis using 8 sapply_scomp_distrib_msg sol_def by simp
+  case (Sdecl M1 u k M2 A t)
+  let ?u' = "sapply_msg \<tau> u"
+  let ?k' = "sapply_msg \<tau> k"
+  let ?t' = "sapply_msg \<tau> t"
+  let ?H = "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lbrace>u\<rbrace>k # A))"
+
+  have t_from_u: "insert ?u' ?H \<turnstile> ?t'" and k_in_H: "?H \<turnstile> ?k'"
+    using assms(2) Sdecl by (simp_all add: sol_def)
+  have sym_u_k_in_H: "\<lbrace>?u'\<rbrace>?k' \<in> ?H" by simp
+
+  have "?H \<turnstile> ?u'" using deduce.Ax[OF sym_u_k_in_H] k_in_H by (rule deduce.Sdec)
+  with t_from_u have "?H \<turnstile> ?t'" by (rule deduce_cut)
+  then show ?thesis using Sdecl sapply_scomp_distrib_msg sol_def by simp
 next
-  case (9 M1 u M2 A t)
-  thm 9 deduce.Adec
-  have a: "insert (sapply_msg \<tau> u) (set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lparr>u\<rparr>\<iota> # A)))) \<turnstile> sapply_msg \<tau> t" using assms(2) 9 by (simp_all add: sol_def)
-  have b: "(\<lparr>(sapply_msg \<tau> u)\<rparr>\<iota>) \<in> set (map (sapply_msg \<tau>) ((M1 @ M2) @ (\<lparr>u\<rparr>\<iota> # A)))" by simp
-  have c: "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lparr>u\<rparr>\<iota> # A)) \<turnstile> sapply_msg \<tau> u" using deduce.Ax[OF b] by (rule deduce.Adec)
-  have "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lparr>u\<rparr>\<iota> # A)) \<turnstile> sapply_msg \<tau> t" using a c by (rule deduce_cut)
-  then show ?thesis using 9 sapply_scomp_distrib_msg sol_def by simp
+  case (Adecl M1 u M2 A t)
+  let ?u' = "sapply_msg \<tau> u"
+  let ?t' = "sapply_msg \<tau> t"
+  let ?H = "set (map (sapply_msg \<tau>) ((M1 @ M2) @ \<lparr>u\<rparr>\<iota> # A))"
+
+  have t_from_u: "insert ?u' ?H \<turnstile> ?t'" using assms(2) Adecl by (simp add: sol_def)
+  have pub_u_in_H: "\<lparr>?u'\<rparr>\<iota> \<in> ?H" by simp
+
+  have "?H \<turnstile> ?u'" using deduce.Ax[OF pub_u_in_H] by (rule deduce.Adec)
+  with t_from_u have "?H \<turnstile> ?t'" by (rule deduce_cut)
+  then show ?thesis using Adecl sapply_scomp_distrib_msg sol_def by simp
 next
-  case (10 M1 u x M2 A t)
+  case (Ksub M1 u x M2 A t)
+  let ?c' = "(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t"
+
   have M_set_eq: "set (\<lparr>u\<rparr>(V x) # M1 @ M2) = set (M1 @ \<lparr>u\<rparr>V x # M2)" by auto
-  have "cs = sapply_constraints \<sigma> [(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t]" using 10 by simp
-  then have "\<tau> \<in> sol (sapply_constraints \<sigma> [(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t])" using assms by auto
-  then have "scomp_msg \<tau> \<sigma> \<in> sol [(\<lparr>u\<rparr>(V x) # M1 @ M2) | A \<Zrres> t]" by (rule lemma6)
-  then show ?thesis using sol_reorder[OF M_set_eq] 10 by simp
+  have "\<tau> \<in> sol (sapply_constraints \<sigma> [?c'])" using assms(2) Ksub by simp
+  then have "scomp_msg \<tau> \<sigma> \<in> sol [?c']" by (rule lemma6)
+  then show ?thesis using sol_reorder[OF M_set_eq] Ksub by simp
 qed
 
 lemma lemma8:
   assumes "cs \<leadsto>[\<sigma>] cs'" "\<tau> \<in> sol cs'"
   shows "scomp_msg \<tau> \<sigma> \<in> sol cs"
   using assms
-proof (cases rule: rer.cases[OF \<open>cs \<leadsto>[\<sigma>] cs'\<close>])
-  case (1 c \<sigma> cs cs1 cs2)
-  have "\<tau> \<in> sol cs \<inter> sol (sapply_constraints \<sigma> (cs1 @ cs2))" using 1(3) lemma5 assms(2) by auto
+proof (cases rule: rer.cases)
+  case (Context c cs cs1 cs2)
+  then have "\<tau> \<in> sol cs \<inter> sol (sapply_constraints \<sigma> (cs1 @ cs2))" using lemma5 assms(2) by auto
   then show ?thesis
   proof(rule IntE)
     assume "\<tau> \<in> sol cs" "\<tau> \<in> sol (sapply_constraints \<sigma> (cs1 @ cs2))"
-    have "scomp_msg \<tau> \<sigma> \<in> sol [c]" using 1(4) \<open>\<tau> \<in> sol cs\<close> by (rule lemma7)
+    have "scomp_msg \<tau> \<sigma> \<in> sol [c]" using Context(3) \<open>\<tau> \<in> sol cs\<close> by (rule lemma7)
     have "scomp_msg \<tau> \<sigma> \<in> sol (cs1 @ cs2)" using \<open>\<tau> \<in> sol (sapply_constraints \<sigma> (cs1 @ cs2))\<close> by (rule lemma6)
     have "scomp_msg \<tau> \<sigma> \<in> sol [c] \<inter> sol (cs1 @ cs2)" using \<open>scomp_msg \<tau> \<sigma> \<in> sol [c]\<close> \<open>scomp_msg \<tau> \<sigma> \<in> sol (cs1 @ cs2)\<close> by simp
     then have "scomp_msg \<tau> \<sigma> \<in> sol ([c] @ (cs1 @ cs2))" by (simp only: lemma5)
     then have "scomp_msg \<tau> \<sigma> \<in> sol (cs1 @ c # cs2)" by (simp add: sol_def)
-    then show ?thesis using 1 by simp
+    then show ?thesis using Context by simp
   qed
 qed
 
@@ -381,19 +395,19 @@ fun \<theta> :: "msg \<Rightarrow> nat" where
 | "\<theta> (\<bbar>t\<bbar>\<iota>)    = \<theta> t + \<theta> \<iota> + 1"
 | "\<theta> _ = 1"
 
-fun \<X> ::  "msg \<Rightarrow> nat" where (* TODO THIS IS NOT CHI? WHICH SYMBOL IS IT? MAYBE CHANGE IT TO CHI? *)
-  "\<X> (h(t)) =  \<X> t + 1"
-| "\<X> (\<langle>t, u\<rangle>) = \<X> t * \<X> u + 1"
-| "\<X> (\<lbrace>t\<rbrace>k)  = \<X> t + \<theta> k + 1"
-| "\<X> (\<lparr>t\<rparr>k)  = \<X> t + 1"
-| "\<X> (\<bbar>t\<bbar>k)    = \<X> t + 1"
-| "\<X> _ = 1"
+fun \<chi> ::  "msg \<Rightarrow> nat" where
+  "\<chi> (h(t)) =  \<chi> t + 1"
+| "\<chi> (\<langle>t, u\<rangle>) = \<chi> t * \<chi> u + 1"
+| "\<chi> (\<lbrace>t\<rbrace>k)  = \<chi> t + \<theta> k + 1"
+| "\<chi> (\<lparr>t\<rparr>k)  = \<chi> t + 1"
+| "\<chi> (\<bbar>t\<bbar>k)    = \<chi> t + 1"
+| "\<chi> _ = 1"
 
-fun \<X>s :: "msg list \<Rightarrow> nat" where
-  "\<X>s M = prod_list (map \<X> M)"
+fun \<chi>s :: "msg list \<Rightarrow> nat" where
+  "\<chi>s M = prod_list (map \<chi> M)"
 
 fun w :: "constraint \<Rightarrow> nat" where
-  "w (M |_ \<Zrres> t) = \<X>s M * \<theta> t"
+  "w (M |_ \<Zrres> t) = \<chi>s M * \<theta> t"
 
 fun \<eta>\<^sub>1 :: "constraints \<Rightarrow> nat" where
   "\<eta>\<^sub>1 cs =  card (fv_constraints cs)"
@@ -402,17 +416,17 @@ fun \<eta>\<^sub>2 :: "constraints \<Rightarrow> nat" where
   "\<eta>\<^sub>2 cs = sum_list (map w cs)"
 
 lemma \<theta>_pos: "0 < \<theta> t" by (cases t rule: \<theta>.cases) auto
-lemma \<X>_pos: "0 < \<X> t" by (cases t rule: \<X>.cases) auto
-lemma \<X>s_pos: "0 < \<X>s M"
+lemma \<chi>_pos: "0 < \<chi> t" by (cases t rule: \<chi>.cases) auto
+lemma \<chi>s_pos: "0 < \<chi>s M"
 proof (induction M)
   case Nil
   then show ?case by simp
 next
   case (Cons a M)
-  then show ?case using \<X>_pos by simp
+  then show ?case using \<chi>_pos by simp
 qed
 
-lemma \<X>s_middle: "\<X>s (M1 @ m # M2) = \<X> m * \<X>s (M1 @ M2)" by (simp add: mult_ac)
+lemma \<chi>s_middle: "\<chi>s (M1 @ m # M2) = \<chi> m * \<chi>s (M1 @ M2)" by (simp add: mult_ac)
 
 lemma fv_sapply_sdom_svran_constraint_subset:
   "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
@@ -559,84 +573,84 @@ lemma lemma12:
   using assms
 proof(cases rule: rer1.cases)
   case (Unifl t u M A)
-  have "0 < w c" using \<X>s_pos \<theta>_pos Unifl(1) by auto
+  have "0 < w c" using \<chi>s_pos \<theta>_pos Unifl(1) by auto
   moreover have "\<eta>\<^sub>2 cs = 0" using Unifl by simp
   ultimately show ?thesis by presburger
 next
   case (Hashl M A t)
-  have "\<eta>\<^sub>2 cs = \<X>s M * \<theta> t" using Hashl by simp
-  moreover have "w c = \<X>s M * (1 + \<theta> t)" using Hashl by simp
-  ultimately show ?thesis using Hashl \<X>s_pos by auto
-  (*then show ?thesis using Hashl \<X>s_pos by auto (*this also works but I slightly prefer the above...*)*)
+  have "\<eta>\<^sub>2 cs = \<chi>s M * \<theta> t" using Hashl by simp
+  moreover have "w c = \<chi>s M * (1 + \<theta> t)" using Hashl by simp
+  ultimately show ?thesis using Hashl \<chi>s_pos by auto
+  (*then show ?thesis using Hashl \<chi>s_pos by auto (*this also works but I slightly prefer the above...*)*)
 next
   case (Tuplel M A t1 t2)
-  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2)" using Tuplel by simp
-  moreover have "(\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2) = (\<X>s M * (\<theta> t1 + \<theta> t2))" by algebra
-  moreover have "w c = (\<X>s M * (\<theta> t1 + \<theta> t2 +1))" using Tuplel by simp
-  ultimately  show ?thesis using Tuplel \<X>s_pos by auto
+  have "\<eta>\<^sub>2 cs = (\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2)" using Tuplel by simp
+  moreover have "(\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2) = (\<chi>s M * (\<theta> t1 + \<theta> t2))" by algebra
+  moreover have "w c = (\<chi>s M * (\<theta> t1 + \<theta> t2 +1))" using Tuplel by simp
+  ultimately  show ?thesis using Tuplel \<chi>s_pos by auto
 next
   case (Symmetricl M A t1 t2)
-  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2)" using Symmetricl by simp
-  moreover have "(\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2) = (\<X>s M * (\<theta> t1 + \<theta> t2))" by algebra
-  moreover have "w c = (\<X>s M * (\<theta> t1 + \<theta> t2 + 1))"  using Symmetricl by simp
-  ultimately  show ?thesis using Symmetricl \<X>s_pos by auto
+  have "\<eta>\<^sub>2 cs = (\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2)" using Symmetricl by simp
+  moreover have "(\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2) = (\<chi>s M * (\<theta> t1 + \<theta> t2))" by algebra
+  moreover have "w c = (\<chi>s M * (\<theta> t1 + \<theta> t2 + 1))"  using Symmetricl by simp
+  ultimately  show ?thesis using Symmetricl \<chi>s_pos by auto
 next
   case (Publicl M A t1 t2)
-  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2)" using Publicl by simp
-  moreover have "(\<X>s M * \<theta> t1) + (\<X>s M * \<theta> t2) = (\<X>s M * (\<theta> t1 + \<theta> t2))" by algebra
-  moreover have "w c = (\<X>s M * (\<theta> t1 + \<theta> t2 + 1))"  using Publicl by simp
-  ultimately show ?thesis using Publicl \<X>s_pos by auto
+  have "\<eta>\<^sub>2 cs = (\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2)" using Publicl by simp
+  moreover have "(\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2) = (\<chi>s M * (\<theta> t1 + \<theta> t2))" by algebra
+  moreover have "w c = (\<chi>s M * (\<theta> t1 + \<theta> t2 + 1))"  using Publicl by simp
+  ultimately show ?thesis using Publicl \<chi>s_pos by auto
 next
   case (Signaturel M A t)
-  have "\<eta>\<^sub>2 cs = (\<X>s M * \<theta> t) + (\<X>s M * \<theta> \<iota>)" using Signaturel by simp
-  moreover have "(\<X>s M * \<theta> t) + (\<X>s M * \<theta> \<iota>) = (\<X>s M * (\<theta> t + \<theta> \<iota>))" by algebra
-  moreover have "w c = (\<X>s M * (\<theta> t + \<theta> \<iota> + 1))"  using Signaturel by simp
-  ultimately show ?thesis using Signaturel \<X>s_pos by auto
+  have "\<eta>\<^sub>2 cs = (\<chi>s M * \<theta> t) + (\<chi>s M * \<theta> \<iota>)" using Signaturel by simp
+  moreover have "(\<chi>s M * \<theta> t) + (\<chi>s M * \<theta> \<iota>) = (\<chi>s M * (\<theta> t + \<theta> \<iota>))" by algebra
+  moreover have "w c = (\<chi>s M * (\<theta> t + \<theta> \<iota> + 1))"  using Signaturel by simp
+  ultimately show ?thesis using Signaturel \<chi>s_pos by auto
 next
   case (Projl M1 u v M2 A t)
-  let ?K = "\<X>s (M1 @ M2) * \<theta> t"
+  let ?K = "\<chi>s (M1 @ M2) * \<theta> t"
 
   have "\<eta>\<^sub>2 cs = w ((u # v # M1 @ M2) | (\<langle>u, v\<rangle> # A) \<Zrres> t)" using Projl(2) by simp
-  also have "\<dots> = \<X>s (u # v # M1 @ M2) * \<theta> t" by simp
-  also have "\<dots> = \<X> u * \<X> v * ?K" by auto
-  finally have \<eta>\<^sub>2_fact: "\<eta>\<^sub>2 cs = \<X> u * \<X> v * ?K" .
+  also have "\<dots> = \<chi>s (u # v # M1 @ M2) * \<theta> t" by simp
+  also have "\<dots> = \<chi> u * \<chi> v * ?K" by auto
+  finally have \<eta>\<^sub>2_fact: "\<eta>\<^sub>2 cs = \<chi> u * \<chi> v * ?K" .
 
-  have "w c = \<X>s (M1 @ \<langle>u, v\<rangle> # M2) * \<theta> t" using Projl(1) by simp
-  also have "\<dots> = \<X> (\<langle>u, v\<rangle>) * ?K" by (simp only: \<X>s_middle)
-  finally have w_fact: "w c = \<X> (\<langle>u, v\<rangle>) * ?K" .
+  have "w c = \<chi>s (M1 @ \<langle>u, v\<rangle> # M2) * \<theta> t" using Projl(1) by simp
+  also have "\<dots> = \<chi> (\<langle>u, v\<rangle>) * ?K" by (simp only: \<chi>s_middle)
+  finally have w_fact: "w c = \<chi> (\<langle>u, v\<rangle>) * ?K" .
 
-  have "0 < ?K" using \<X>s_pos \<theta>_pos by simp
+  have "0 < ?K" using \<chi>s_pos \<theta>_pos by simp
   
   then show ?thesis using \<eta>\<^sub>2_fact w_fact by simp
 next
   case (Sdecl M1 u k M2 A t)
-  let ?M = "\<X>s (M1 @ M2)"
-  let ?T = "\<X> u * ?M * \<theta> t"
+  let ?M = "\<chi>s (M1 @ M2)"
+  let ?T = "\<chi> u * ?M * \<theta> t"
   let ?K = "?M * \<theta> k"
 
   have cs_fact: "\<eta>\<^sub>2 cs = ?T + ?K" using Sdecl by simp
 
-  have "w c = \<X>s (M1 @ \<lbrace>u\<rbrace>k # M2) * \<theta> t" using Sdecl  by simp
-  also have "\<dots> = \<X> (\<lbrace>u\<rbrace>k) * ?M * \<theta> t" by (simp only: \<X>s_middle)
-  also have "\<dots> = ((\<X> u) + \<theta> k + 1) * ?M * \<theta> t" by simp
+  have "w c = \<chi>s (M1 @ \<lbrace>u\<rbrace>k # M2) * \<theta> t" using Sdecl  by simp
+  also have "\<dots> = \<chi> (\<lbrace>u\<rbrace>k) * ?M * \<theta> t" by (simp only: \<chi>s_middle)
+  also have "\<dots> = ((\<chi> u) + \<theta> k + 1) * ?M * \<theta> t" by simp
   finally have c_fact: "w c = ?T + ?K * \<theta> t + ?M * \<theta> t" using Sdecl add_mult_distrib by auto
   
   have "?K \<le> ?K * \<theta> t" using \<theta>_pos[of t] by auto
-  moreover have "0 < ?M * \<theta> t" using \<X>s_pos \<theta>_pos by simp
+  moreover have "0 < ?M * \<theta> t" using \<chi>s_pos \<theta>_pos by simp
   ultimately show ?thesis using cs_fact c_fact by linarith
 next
   case (Adecl M1 u M2 A t)
-  let ?M = "\<X>s (M1 @ M2)"
-  let ?T = "\<X> u * ?M * \<theta> t"
+  let ?M = "\<chi>s (M1 @ M2)"
+  let ?T = "\<chi> u * ?M * \<theta> t"
 
   have cs_fact: "\<eta>\<^sub>2 cs = ?T" using Adecl by simp
 
-  have "w c = \<X>s (M1 @ \<lparr>u\<rparr>\<iota> # M2) * \<theta> t" using Adecl  by simp
-  also have "\<dots> = \<X> (\<lparr>u\<rparr>\<iota>) * ?M * \<theta> t" by (simp only: \<X>s_middle)
-  also have "\<dots> = ((\<X> u) + 1) * ?M * \<theta> t" by simp
+  have "w c = \<chi>s (M1 @ \<lparr>u\<rparr>\<iota> # M2) * \<theta> t" using Adecl  by simp
+  also have "\<dots> = \<chi> (\<lparr>u\<rparr>\<iota>) * ?M * \<theta> t" by (simp only: \<chi>s_middle)
+  also have "\<dots> = ((\<chi> u) + 1) * ?M * \<theta> t" by simp
   finally have c_fact: "w c = ?T + ?M * \<theta> t" using add_mult_distrib by auto
 
-  have "0 < ?M * \<theta> t" using \<X>s_pos \<theta>_pos by simp
+  have "0 < ?M * \<theta> t" using \<chi>s_pos \<theta>_pos by simp
   then show ?thesis using cs_fact c_fact by linarith
 next
   case (Ksub M1 u x M2 A t)
