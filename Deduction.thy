@@ -22,9 +22,35 @@ inductive deduce :: "msg set \<Rightarrow> msg \<Rightarrow> bool " ( infix "\<t
 | Sdec: "\<lbrakk>T \<turnstile> Symmetric t k; T \<turnstile> k\<rbrakk> \<Longrightarrow> T \<turnstile> t"
 | Adec: "\<lbrakk>T \<turnstile> Public t \<iota>\<rbrakk> \<Longrightarrow> T \<turnstile> t"
 
-lemma "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''m''" by (meson Ax Sdec insertCI)
-lemma "{\<langle>C ''m'', C ''n''\<rangle>} \<turnstile> h(\<langle>C ''n'', C ''m''\<rangle>)" by (meson Ax HashI Proj1 Proj2 TupleI insertI1)
-lemma "{\<lbrace>C ''m''\<rbrace>C ''k'', \<lparr>C ''k''\<rparr>\<iota>} \<turnstile> \<langle>C ''m'', \<bbar>C ''m''\<bbar>\<iota>\<rangle>" by (meson Adec Ax Sdec SignatureI TupleI insertCI)
+
+thm Ax Sdec insertCI
+lemma "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''m''"
+proof -
+  have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  \<lbrace>C ''m''\<rbrace>C ''x''" by (simp add: Ax)
+  moreover have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''x''" by (simp add: Ax)
+  ultimately show ?thesis by (rule Sdec)
+qed
+
+lemma "{\<langle>C ''m'', C ''n''\<rangle>} \<turnstile> h\<langle>C ''n'', C ''m''\<rangle>"
+proof -
+  let ?T = "{\<langle>C ''m'', C ''n''\<rangle>}"
+  have "\<langle>C ''m'', C ''n''\<rangle> \<in> ?T" by simp
+  then have "?T  \<turnstile> \<langle>C ''m'', C ''n''\<rangle>" by (rule Ax)
+  then have "?T  \<turnstile> C ''n''" and "?T  \<turnstile> C ''m''" by (auto dest: Proj2 Proj1)
+  then have "?T  \<turnstile> \<langle>C ''n'', C ''m''\<rangle>" by (rule TupleI)
+  then show ?thesis by (rule HashI)
+qed
+
+lemma "{\<lbrace>C ''m''\<rbrace>C ''k'', \<lparr>C ''k''\<rparr>\<iota>} \<turnstile> \<langle>C ''m'', \<bbar>C ''m''\<bbar>\<iota>\<rangle>" 
+proof -
+  let "(?k, ?m, ?T)" = "(C ''k'', C ''m'', {\<lbrace> C ''m''\<rbrace>C ''k'', \<lparr>C ''k''\<rparr>\<iota>})"
+
+  have "?T \<turnstile> \<lbrace>?m\<rbrace>?k" by (simp add: Ax)
+  moreover have "?T \<turnstile> ?k" by (simp add: Ax Adec)
+  ultimately have "?T \<turnstile> ?m" by (rule Sdec)
+  moreover have "{\<lbrace>?m\<rbrace>?k, \<lparr>?k\<rparr>\<iota>} \<turnstile>  \<bbar>?m\<bbar>\<iota>" using \<open>?T \<turnstile> ?m\<close> by (rule SignatureI)
+  ultimately show ?thesis by (rule TupleI)
+qed
 
 text\<open>(b)\<close>
 lemma deduce_weaken:
