@@ -330,7 +330,7 @@ next
   qed
 qed
 
-lemma exec_completeness:
+lemma search_completeness:
   assumes "cs \<leadsto>*[\<sigma>] cs'" "is_simple cs'"
   shows "\<exists>cs'' \<sigma>'. search cs = Some (cs'', \<sigma>')"
   using assms
