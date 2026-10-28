@@ -24,10 +24,10 @@ inductive deduce :: "msg set \<Rightarrow> msg \<Rightarrow> bool " ( infix "\<t
 | Sdec: "\<lbrakk>T \<turnstile> Symmetric t k; T \<turnstile> k\<rbrakk> \<Longrightarrow> T \<turnstile> t"
 | Adec: "\<lbrakk>T \<turnstile> Public t \<iota>\<rbrakk> \<Longrightarrow> T \<turnstile> t"
 
-lemma "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''m''"
+lemma "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile> C ''m''"
 proof -
-  have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  \<lbrace>C ''m''\<rbrace>C ''x''" by (simp add: Ax)
-  moreover have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''x''" by (simp add: Ax)
+  have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile> \<lbrace>C ''m''\<rbrace>C ''x''" by (auto intro: Ax)
+  moreover have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''x''" by (auto intro: Ax)
   ultimately show ?thesis by (rule Sdec)
 qed
 
@@ -48,7 +48,7 @@ proof -
   have "?T \<turnstile> \<lbrace>?m\<rbrace>?k" by (simp add: Ax)
   moreover have "?T \<turnstile> ?k" by (simp add: Ax Adec)
   ultimately have "?T \<turnstile> ?m" by (rule Sdec)
-  moreover from this have "{\<lbrace>?m\<rbrace>?k, \<lparr>?k\<rparr>\<iota>} \<turnstile>  \<bbar>?m\<bbar>\<iota>" by (rule SignatureI)
+  moreover from this have "{\<lbrace>?m\<rbrace>?k, \<lparr>?k\<rparr>\<iota>} \<turnstile> \<bbar>?m\<bbar>\<iota>" by (rule SignatureI)
   ultimately show ?thesis by (rule TupleI)
 qed
 
@@ -57,102 +57,13 @@ lemma deduce_weaken:
   assumes "G \<turnstile> t" and "G \<subseteq> H "
   shows "H \<turnstile> t"
   using assms
-proof(induction G t rule: deduce.induct)
-  case (Ax u T)
-  have "u \<in> H" using \<open>u \<in> T\<close> and \<open>T \<subseteq> H\<close> by auto
-  then show ?case by (rule deduce.Ax)
-next
-  case (HashI T t)
-  then have "H \<turnstile> t" by auto
-  then show ?case by (rule deduce.HashI)
-next
-  case (TupleI T t1 t2)
-  then have "H \<turnstile> t1" and "H \<turnstile> t2" by auto
-  then show ?case by (rule deduce.TupleI)
-next
-  case (SymmetricI T t1 t2)
-  then have "H \<turnstile> t1" and "H \<turnstile> t2" by auto
-  then show ?case by (rule deduce.SymmetricI)
-next
-  case (PublicI T t1 t2)
-  then have "H \<turnstile> t1" and "H \<turnstile> t2" by auto
-  then show ?case by (rule deduce.PublicI)
-next
-  case (SignatureI T t)
-  then have "H \<turnstile> t" by auto
-  then show ?case by (rule deduce.SignatureI)
-next
-  case (Proj1 T t1 t2)
-  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
-  then show ?case by (rule deduce.Proj1)
-next
-  case (Proj2 T t1 t2)
-  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
-  then show ?case by (rule deduce.Proj2)
-next
-  case (Sdec T t k)
-  then have "H \<turnstile> \<lbrace>t\<rbrace>k" and "H \<turnstile> k" by auto
-  then show ?case by (rule deduce.Sdec)
-next
-  case (Adec T t)
-  then have "H \<turnstile> \<lparr>t\<rparr>\<iota>"  by auto
-  then show ?case by (rule deduce.Adec)
-qed
+  by (induction G t rule: deduce.induct) (auto intro: deduce.intros)
 
 lemma deduce_cut:
   assumes "insert t H \<turnstile> u " and "H \<turnstile> t"
   shows "H \<turnstile> u "
   using assms
-
-proof(induction "insert t H" u rule: deduce.induct)
-  case (Ax u)
-    show ?case
-    proof(rule insertE[OF Ax(1)])
-      assume "u = t"
-      then have "H \<turnstile> u" using \<open>H \<turnstile> t\<close> by simp
-      then show ?thesis .
-    next
-      assume "u \<in> H"
-      then have "H \<turnstile> u" by (rule deduce.Ax)
-      then show ?thesis .
-    qed
-next
-  case (HashI t)
-  then have "H \<turnstile> t" by auto
-  then show ?case by (rule deduce.HashI)
-next
-  case (TupleI t1 t2)
-  then have "H \<turnstile> t1" and "H \<turnstile> t2"by auto
-  then show ?case by (rule deduce.TupleI)
-next
-  case (SymmetricI t1 t2)
-  then have "H \<turnstile> t1" and "H \<turnstile> t2"by auto
-  then show ?case by (rule deduce.SymmetricI)
-next
-  case (PublicI t1 t2)
-  then have "H \<turnstile> t1" and "H \<turnstile> t2"by auto
-  then show ?case by (rule deduce.PublicI)
-next
-  case (SignatureI t)
-  then have "H \<turnstile> t" by auto
-  then show ?case by (rule deduce.SignatureI)
-next
-  case (Proj1 t1 t2)
-  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
-  then show ?case by (rule deduce.Proj1)
-next
-  case (Proj2 t1 t2)
-  then have "H \<turnstile> \<langle>t1, t2\<rangle>" by auto
-  then show ?case by (rule deduce.Proj2)
-next
-  case (Sdec t k)
-  then have "H \<turnstile> \<lbrace>t\<rbrace>k" and "H \<turnstile> k" by auto
-  then show ?case by (rule deduce.Sdec)
-next
-  case (Adec t)
-  then have "H \<turnstile>  \<lparr>t\<rparr>\<iota>" by auto
-  then show ?case by (rule deduce.Adec)
-qed
+  by (induction "insert t H" u rule: deduce.induct) (auto intro: deduce.intros)
 
 text\<open>Assignment 7\<close>
 datatype constraint =
@@ -182,7 +93,11 @@ qed
 lemma sapply_scomp_distrib_constraints: "sapply_constraints (scomp_msg \<sigma> \<tau>) cs = sapply_constraints \<sigma> (sapply_constraints \<tau> cs)" 
   using sapply_scomp_distrib_constraint by simp
 
-(* We are missing the main lemmas about them*)
+lemma Var_sapply_id_constraint: "sapply_constraint Variable c = c"
+  by (cases c) (simp add: Var_sapply_id_msg map_idI)
+
+lemma Var_sapply_id_constraints: "sapply_constraints Variable cs = cs"
+  by (simp add: Var_sapply_id_constraint map_idI)
 
 text\<open>(b)\<close>
 fun deduce_constraint :: "constraint \<Rightarrow> bool" where
@@ -192,12 +107,6 @@ definition sol :: "constraints \<Rightarrow> subst set" where
   "sol cs = {\<sigma>. \<forall>c \<in> set (sapply_constraints \<sigma> cs).  deduce_constraint c}"
 
 lemma lemma5: "sol (cs1@cs2) = sol(cs1) \<inter> sol(cs2)" using sol_def by auto
-
-lemma Var_sapply_id_constraint: "sapply_constraint Variable c = c"
-  by (cases c) (simp add: Var_sapply_id_msg map_idI)
-
-lemma Var_sapply_id_constraints: "sapply_constraints Variable cs = cs"
-  by (simp add: Var_sapply_id_constraint map_idI)
 
 lemma sol_sapply_constraints_forwards: "\<sigma> \<in> sol cs \<Longrightarrow> Variable \<in> sol (sapply_constraints \<sigma> cs)"
 proof -
@@ -240,7 +149,6 @@ inductive rer1 :: "constraint \<Rightarrow> subst \<Rightarrow> constraints \<Ri
 | Sdecl: "((M1 @ \<lbrace>u\<rbrace>k # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>t), ((M1@M2)|(\<lbrace>u\<rbrace>k#A)\<Zrres>k)]"
 | Adecl: "((M1 @ \<lparr>u\<rparr>\<iota> # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable] [((u#M1@M2)|(\<lparr>u\<rparr>\<iota>#A)\<Zrres>t)]"
 | Ksub:  "((M1 @ \<lparr>u\<rparr>(V x) # M2)|A\<Zrres>t) \<leadsto>\<^sub>1[Variable(x:= \<iota>)] [sapply_constraint (Variable(x:= \<iota>)) ((\<lparr>u\<rparr>(V x)#M1 @ M2)|A\<Zrres>t)]"
-print_theorems
 
 inductive rer :: "constraints \<Rightarrow> subst \<Rightarrow> constraints \<Rightarrow> bool" ("_/ \<leadsto>[_]/ _" [73,73,73]72) where
   Context: "\<lbrakk>c \<leadsto>\<^sub>1[\<sigma>] cs\<rbrakk> \<Longrightarrow> (cs1 @ c # cs2)  \<leadsto>[\<sigma>]  (cs @ sapply_constraints \<sigma> (cs1 @ cs2))"
@@ -272,21 +180,6 @@ proof -
   then show ?thesis using unifies_msg_simps by simp
 qed
 
-(*NOT USED AS OF YET, RASMUS HAD AN IDEA ABOUT IT MAYBE MAKING SOME CASES IN LEMMA7 EASIER*)
-lemma deduce_insert_derivable: "H \<turnstile> m \<Longrightarrow> (insert m H \<turnstile> t) \<longleftrightarrow> (H \<turnstile> t)"
-proof -
-  assume "H \<turnstile> m"
-  show "(insert m H \<turnstile> t) \<longleftrightarrow> (H \<turnstile> t)"
-  proof (rule iffI)
-    assume "insert m H \<turnstile> t"
-    then show "H \<turnstile> t" using \<open>H \<turnstile> m\<close> by (rule deduce_cut)
-  next
-    assume "H \<turnstile> t"
-    have "H \<subseteq> insert m H" by (rule subset_insertI)
-    then show "insert m H \<turnstile> t" by (rule deduce_weaken[OF \<open>H \<turnstile> t\<close>])
-  qed
-qed
-
 lemma sol_reorder: "set M = set M' \<Longrightarrow> \<rho> \<in> sol [M | A \<Zrres> t] \<longleftrightarrow> \<rho> \<in> sol [M' | A \<Zrres> t]"
 proof -
   assume "set M = set M'"
@@ -302,26 +195,6 @@ proof (cases rule: rer1.cases)
   then have "sapply_msg \<sigma> t = sapply_msg \<sigma> u" using \<open>unify_msg [(t, u)] = Some \<sigma>\<close> single_unify_msg by simp
   then have "\<forall>\<tau>. set (map (sapply_msg \<tau>) (map (sapply_msg \<sigma>) (M@A))) \<turnstile> sapply_msg \<tau> (sapply_msg \<sigma> t)" using Unifl deduce.Ax by auto
   then show ?thesis using Unifl sapply_scomp_distrib_msg sol_def by simp
-next
-  case (Hashl M A t)
-  then show ?thesis
-    using deduce.HashI assms(2) sol_def by simp
-next
-  case (Tuplel M A t1 t2)
-  then show ?thesis 
-    using deduce.TupleI assms(2) sol_def by simp
-next
-  case (Symmetricl M A t1 t2)
-  then show ?thesis 
-    using deduce.SymmetricI assms(2) sol_def by simp
-next
-  case (Publicl M A t1 t2)
-  then show ?thesis 
-    using deduce.PublicI assms(2) sol_def by simp
-next
-  case (Signaturel M A t)
-  then show ?thesis 
-    using deduce.SignatureI assms(2) sol_def by simp
 next
   case (Projl M1 u v M2 A t)
   let ?u' = "sapply_msg \<tau> u"
@@ -374,7 +247,7 @@ next
   have "\<tau> \<in> sol (sapply_constraints \<sigma> [?c'])" using assms(2) Ksub by simp
   then have "scomp_msg \<tau> \<sigma> \<in> sol [?c']" by (rule lemma6)
   then show ?thesis using sol_reorder[OF M_set_eq] Ksub by simp
-qed
+qed (auto simp: sol_def intro: deduce.intros)
 
 lemma lemma8:
   assumes "cs \<leadsto>[\<sigma>] cs'" "\<tau> \<in> sol cs'"
@@ -456,19 +329,19 @@ lemma \<chi>s_middle: "\<chi>s (M1 @ m # M2) = \<chi> m * \<chi>s (M1 @ M2)" by 
 
 lemma fv_sapply_sdom_svran_constraint_subset:
   "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
-  proof (cases c)
-    case (Constraint M A t)
-    have "fv_constraint (sapply_constraint \<sigma> c)
-            = (\<Union>m \<in> set (M @ A). fv_msg (sapply_msg \<sigma> m)) \<union> fv_msg (sapply_msg \<sigma> t)"
-      using Constraint by simp
-    also have "\<dots> \<subseteq> (\<Union>m \<in> set (M @ A). fv_msg m - sdom_msg \<sigma> \<union> svran_msg \<sigma>)
-                    \<union> (fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>)"
-      using fv_sapply_sdom_svran_msg_subset by blast
-    also have "\<dots> = (\<Union>m \<in> set (M @ A). fv_msg m) \<union> fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>" by auto
-    also have "\<dots> \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
-      using Constraint by (simp only: fv_constraint.simps)
-    finally show ?thesis .
-  qed
+proof (cases c)
+  case (Constraint M A t)
+  have "fv_constraint (sapply_constraint \<sigma> c)
+          = (\<Union>m \<in> set (M @ A). fv_msg (sapply_msg \<sigma> m)) \<union> fv_msg (sapply_msg \<sigma> t)"
+    using Constraint by simp
+  also have "\<dots> \<subseteq> (\<Union>m \<in> set (M @ A). fv_msg m - sdom_msg \<sigma> \<union> svran_msg \<sigma>)
+                  \<union> (fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>)"
+    using fv_sapply_sdom_svran_msg_subset by blast
+  also have "\<dots> = (\<Union>m \<in> set (M @ A). fv_msg m) \<union> fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>" by auto
+  also have "\<dots> \<subseteq> fv_constraint c - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
+    using Constraint by (simp only: fv_constraint.simps)
+  finally show ?thesis .
+qed
 
 lemma fv_sapply_sdom_svran_constraints_subset:
   "fv_constraints (sapply_constraints \<sigma> cs) \<subseteq> fv_constraints cs - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
@@ -492,30 +365,6 @@ proof(cases rule: rer1.cases)
   finally have svran_subset: "svran_msg \<sigma>\<subseteq> fv_constraint c" .
   then show ?thesis using svran_subset fv_subset Unifl(2) by auto
 next
-  case (Hashl M A t)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Tuplel M A t1 t2)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Symmetricl M A t1 t2)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Publicl M A t1 t2)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Signaturel M A t)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Projl M1 u v M2 A t)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Sdecl M1 u k M2 A t)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
-  case (Adecl M1 u M2 A t)
-  then show ?thesis using Var_sapply_id_constraints by auto
-next
   case (Ksub M1 u x M2 A t)
   have fv_subset_constraints: "fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> (fv_constraints cs' - sdom_msg \<sigma>) \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_constraints_subset by auto
   have fv_subset_constraint: "fv_constraint (sapply_constraint \<sigma> c) \<subseteq> (fv_constraint c - sdom_msg \<sigma>) \<union> svran_msg \<sigma>" using fv_sapply_sdom_svran_constraint_subset by auto
@@ -535,7 +384,7 @@ next
   have "fv_constraints cs \<union> fv_constraints (sapply_constraints \<sigma> cs') \<subseteq> fv_constraint c \<union> fv_constraints (cs')" 
     using fv_subset_constraints_simp fv_subset_constraint_simp new_fact by auto
   then show ?thesis by auto
-qed
+qed (auto simp: Var_sapply_id_constraint)
 
 lemma lemma11:
   assumes "c \<leadsto>\<^sub>1[\<sigma>] cs" "\<sigma> \<noteq> Variable"
@@ -553,30 +402,6 @@ proof(cases rule: rer1.cases)
   then have "fv_constraints cs \<union> fv_constraints (sapply_constraints \<sigma> cs') \<noteq> fv_constraint c \<union> fv_constraints (cs')" using \<open>x \<in> fv_constraints (c # cs')\<close> by auto 
   then show ?thesis by simp
 next
-  case (Hashl M A t)
-  then show ?thesis using assms by simp
-next
-  case (Tuplel M A t1 t2)
-  then show ?thesis using assms by simp
-next
-  case (Symmetricl M A t1 t2)
-  then show ?thesis using assms by simp
-next
-  case (Publicl M A t1 t2)
-  then show ?thesis using assms by simp
-next
-  case (Signaturel M A t)
-  then show ?thesis using assms by simp
-next
-  case (Projl M1 u v M2 A t)
-  then show ?thesis using assms by simp
-next
-  case (Sdecl M1 u k M2 A t)
-  then show ?thesis using assms by simp
-next
-  case (Adecl M1 u M2 A t)
-  then show ?thesis using assms by simp
-next
   case (Ksub M1 u x M2 A t)
   have sdom: "sdom_msg \<sigma> = {x}" and svran: "svran_msg \<sigma> = {}" using Ksub by simp_all
 
@@ -591,7 +416,7 @@ next
   moreover have "x \<notin> fv_constraints (sapply_constraints \<sigma> cs')" using fv_subset by auto
   ultimately have "x \<notin> fv_constraints (cs @ sapply_constraints \<sigma> cs')" by simp
   then show ?thesis using old by auto
-qed
+qed simp_all
 
 lemma lemma12:
   assumes "c \<leadsto>\<^sub>1[Variable] cs"
@@ -607,7 +432,6 @@ next
   have "\<eta>\<^sub>2 cs = \<chi>s M * \<theta> t" using Hashl by simp
   moreover have "w c = \<chi>s M * (1 + \<theta> t)" using Hashl by simp
   ultimately show ?thesis using Hashl \<chi>s_pos by auto
-  (*then show ?thesis using Hashl \<chi>s_pos by auto (*this also works but I slightly prefer the above...*)*)
 next
   case (Tuplel M A t1 t2)
   have "\<eta>\<^sub>2 cs = (\<chi>s M * \<theta> t1) + (\<chi>s M * \<theta> t2)" using Tuplel by simp

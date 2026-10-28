@@ -232,12 +232,10 @@ lemma unifiess_msg_simps:
   "unifiess_msg \<sigma> es \<longleftrightarrow> (\<forall> e \<in> set es. unifies_msg \<sigma> e)"
   by (simp add: unifiess_msg_def unifies_msg_def unifiess_def)
 
-(* We might need to transfer some helper theorems about unify*)
 definition unify_msg :: "equations_msg \<Rightarrow> subst_msg option" where
   "unify_msg U = map_option  (\<lambda> \<sigma>. msg_of_term \<circ> \<sigma>) (unify (embed_eqs U))"
 
 text\<open>(e)\<close>
-
 lemma unify_msg_embed: "unify_msg U = Some \<sigma> \<Longrightarrow> unify (embed_eqs U) = Some (embed \<circ> \<sigma>)"
 proof -
   assume "unify_msg U = Some \<sigma>"
@@ -274,7 +272,6 @@ lemma sdom_Var_msg[simp]: "sdom_msg Variable = {}"
   by (simp add: sdom_msg_simps)
 lemma svran_Var_msg[simp]: "svran_msg Variable = {}"
   by (simp add: svran_msg_simps)
-
 
 lemma fv_sapply_sdom_svran_msg: "x \<in> fv_msg (sapply_msg \<sigma> t) \<Longrightarrow> x \<in> fv_msg t - sdom_msg \<sigma> \<union> svran_msg \<sigma>"
 proof -
