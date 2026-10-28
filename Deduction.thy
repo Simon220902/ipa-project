@@ -22,8 +22,6 @@ inductive deduce :: "msg set \<Rightarrow> msg \<Rightarrow> bool " ( infix "\<t
 | Sdec: "\<lbrakk>T \<turnstile> Symmetric t k; T \<turnstile> k\<rbrakk> \<Longrightarrow> T \<turnstile> t"
 | Adec: "\<lbrakk>T \<turnstile> Public t \<iota>\<rbrakk> \<Longrightarrow> T \<turnstile> t"
 
-
-thm Ax Sdec insertCI
 lemma "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  C ''m''"
 proof -
   have "{\<lbrace>C ''m''\<rbrace>C ''x'', C ''x''} \<turnstile>  \<lbrace>C ''m''\<rbrace>C ''x''" by (simp add: Ax)
@@ -48,7 +46,7 @@ proof -
   have "?T \<turnstile> \<lbrace>?m\<rbrace>?k" by (simp add: Ax)
   moreover have "?T \<turnstile> ?k" by (simp add: Ax Adec)
   ultimately have "?T \<turnstile> ?m" by (rule Sdec)
-  moreover have "{\<lbrace>?m\<rbrace>?k, \<lparr>?k\<rparr>\<iota>} \<turnstile>  \<bbar>?m\<bbar>\<iota>" using \<open>?T \<turnstile> ?m\<close> by (rule SignatureI)
+  moreover from this have "{\<lbrace>?m\<rbrace>?k, \<lparr>?k\<rparr>\<iota>} \<turnstile>  \<bbar>?m\<bbar>\<iota>" by (rule SignatureI)
   ultimately show ?thesis by (rule TupleI)
 qed
 
@@ -106,7 +104,6 @@ lemma deduce_cut:
 
 proof(induction "insert t H" u rule: deduce.induct)
   case (Ax u)
-    thm insertE Ax insertE[OF Ax(1)]
     show ?case
     proof(rule insertE[OF Ax(1)])
       assume "u = t"
@@ -268,7 +265,6 @@ proof -
   then have "\<forall>e\<in>set [(t, u)]. unifies_msg \<sigma> e" by (simp only: unifiess_msg_simps)
   then have "unifies_msg \<sigma> (t, u)" by simp
   then show ?thesis using unifies_msg_simps by simp
-  thm sol_def
 qed
 
 (*NOT USED AS OF YET, RASMUS HAD AN IDEA ABOUT IT MAYBE MAKING SOME CASES IN LEMMA7 EASIER*)
@@ -276,7 +272,6 @@ lemma deduce_insert_derivable: "H \<turnstile> m \<Longrightarrow> (insert m H \
 proof -
   assume "H \<turnstile> m"
   show "(insert m H \<turnstile> t) \<longleftrightarrow> (H \<turnstile> t)"
-    thm deduce_cut deduce_weaken subset_insertI
   proof (rule iffI)
     assume "insert m H \<turnstile> t"
     then show "H \<turnstile> t" using \<open>H \<turnstile> m\<close> by (rule deduce_cut)

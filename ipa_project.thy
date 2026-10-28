@@ -615,19 +615,11 @@ proof -
   finally show ?thesis .
 qed
 
-thm list_induct2 unifies_def unifiess_def
-
-
-term is_mgu
-thm is_mgu_def unifiess_def unify.induct
-thm unifiess_def unifies_def
-
 lemma i: "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<sigma> eqs"
 proof(induction eqs arbitrary: \<sigma> rule: unify.induct)
   case 1
   then show ?case by (simp add: unifiess_def)
 next
-  thm unify.simps
   case (2 x t U')
   then show ?case 
   proof(cases "x \<notin> fv t")
@@ -702,7 +694,6 @@ proof(induction eqs arbitrary: \<sigma> rule: unify.induct)
   then show ?case by simp
 next
   case (2 x t U')
-  thm 2 
   then show ?case 
   proof(cases "x \<notin> fv t")
     case True
@@ -738,7 +729,6 @@ next
     then show ?thesis
     proof(cases "Var x = t")
       case True
-      thm 2(3) True
       have "unify U' = Some \<sigma>"
         using 2(3) True by auto
       moreover have "unifiess \<tau> U'"
@@ -803,7 +793,6 @@ proof (induction t)
   then show ?case by auto
 next
   case (Fun f ts)
-  thm size_term.simps fv.simps Fun(1)[where x2a = t]
   have "\<exists>t'. t' \<in> set ts \<and> x \<in> fv t'" using Fun(2) by auto
   then obtain "t'" where "t' \<in> set ts" and "x \<in> fv t'" by auto
   have size_fun: "size_term (\<sigma> \<cdot> Fun f ts) = 1 + sum_list (map (size_term \<circ> ((\<cdot>) \<sigma>)) ts)" by simp
@@ -826,16 +815,13 @@ qed
 lemma lemma2: "(\<exists> \<tau>. unifiess \<tau> U) \<Longrightarrow> unify U \<noteq> None"
 proof (induction U rule: unify.induct)
   case 1
-  thm unify.simps
   then show ?case by simp
 next
   case (2 x t U')
-  thm unify.simps(2) 2
   from \<open>\<exists>\<tau>. unifiess \<tau> ((Var x, t) # U')\<close> obtain "\<tau>" where "unifiess \<tau> ((Var x, t) # U')" by auto
   then show ?case
   proof (cases "x \<notin> fv t")
     case True
-    thm HOL.exE Hilbert_Choice.someI2_ex scomp_trivial 2
     have "\<tau> x = \<tau> \<cdot> t" using \<open>unifiess \<tau> ((Var x, t) # U')\<close> by (simp add: unifiess_def unifies_def)
     then have "\<tau> \<circ>\<^sub>S Var(x := t) = \<tau>" by (rule scomp_trivial)
     have "unifiess \<tau> U'"
@@ -859,8 +845,6 @@ next
       then show ?thesis using \<open>unify U' \<noteq> None\<close> by simp
     next
       case False
-      thm False x_in_fv_t 2 
-      thm unifiess_def size_term.simps
       have "\<tau> x = \<tau> \<cdot> t" using x_in_fv_t False \<open>unifiess \<tau> ((Var x, t) # U')\<close> by (simp add: unifies_def unifiess_def)
       then have "size_term (\<tau> x) = size_term (\<tau> \<cdot> t)" by simp
       have "size_term (\<tau> x) < size_term (\<tau> \<cdot> t)" using x_in_fv_t False by (auto intro: size_x_strict_less)
@@ -870,7 +854,6 @@ next
   qed
 next
   case (3 f ts x U')
-  thm unify.simps(3) 
   from \<open>\<exists>\<tau>. unifiess \<tau> ((Fun f ts, Var x) # U')\<close> obtain "\<tau>" where "unifiess \<tau> ((Fun f ts, Var x) # U')" by auto
   then have "unifiess \<tau> ((Var x, Fun f ts) # U')" by (simp only: unifiess_eq_comm)
   then have "unifiess \<tau> (U' @ [(Var x, Fun f ts)])" by (simp only: unifiess_app_eq_cons)
@@ -973,8 +956,6 @@ next
     also have "\<dots> = sdom \<sigma>' \<union> {x}" by (simp only: sdom_single_non_trivial[OF t_not_x])
     also have "\<dots> \<subseteq> fv t \<union> fv_eqs U' \<union> {x}" using eq_2 by auto
     finally have  new_ii: "sdom \<sigma> \<subseteq> fv_eqs ?U" by (simp only: usefullFact)
-
-    thm svran_scomp svran_single_non_trivial
     
     have "svran \<sigma> = svran (\<sigma>' \<circ>\<^sub>S Var(x := t))" by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
     also have "\<dots>  \<subseteq> svran \<sigma>' \<union> svran (Var(x := t))" by (rule svran_scomp)
@@ -1127,7 +1108,6 @@ next
   then show ?case by auto
 next
   case (4 f1 ts1 f2 ts2 U')
-  thm fv_eqs_zip_Fun
   have cond: "f1 = f2 \<and> length ts1 = length ts2" using 4(2) by (simp split: if_splits)
   then have len: "length ts1 = length ts2" by simp
   have rec: "unify (U' @ zip ts1 ts2) = Some \<sigma>" using 4(2) cond by auto
@@ -1164,7 +1144,6 @@ lemma wf_term_sapply:
   "\<lbrakk> wf_term arity t; wf_subst arity \<sigma> \<rbrakk> \<Longrightarrow> wf_term arity (\<sigma> \<cdot> t)"
 proof (induction t)
   case (Var x)
-  thm wf_subst_def
   then have "(\<forall>x. wf_term arity (\<sigma> x))" by (simp add: wf_subst_def)
   then show ?case by simp
 next

@@ -126,11 +126,9 @@ proof(induction xs)
   then show ?case by simp
 next
   case (Cons x xs')
-  thm option.splits Cons
   then show ?case
   proof(cases "f x")
     case None
-    thm Cons None
     then have "find_map f xs' = Some y" using Cons.prems by auto
     then have "\<exists>x\<in>set xs'. f x = Some y" by (rule Cons.IH)
     then show ?thesis by auto
@@ -221,7 +219,6 @@ proof(induction cs arbitrary: cs' \<sigma> rule: search.induct)
       by (auto dest: find_map_Some)
     then have "cs'' \<leadsto>*[\<tau>] cs'" and "is_simple cs'"
       using 1(1)[OF False set_exec_rer refl[of "(cs'', \<rho>)"] search_some] by auto
-    thm exec_rer_sound rer_star.ii
     have "cs \<leadsto>[\<rho>] cs''" using set_exec_rer by (rule exec_rer_sound)
     then have "cs \<leadsto>*[scomp_msg \<tau> \<rho>] cs'" using \<open>cs'' \<leadsto>*[\<tau>] cs'\<close> by (rule rer_star.ii)
     then show ?thesis using \<open>is_simple cs'\<close> sigma_scomp by simp
@@ -250,7 +247,6 @@ lemma exec_rer1_complete:
   using assms
 proof(cases rule: rer1.cases)
   case (Unifl t u M A)
-  thm Unifl in_set_concat_map
   let ?f = "\<lambda>u. case unify_msg [(t, u)] of None \<Rightarrow> [] | Some \<sigma> \<Rightarrow> [([], \<sigma>)]"
   have eq: "exec_Unifl (M | A \<Zrres> t) = concat (map ?f (M @ A))"
     using Unifl by (cases t) simp_all
@@ -259,23 +255,7 @@ proof(cases rule: rer1.cases)
     using Unifl(4) by (rule in_set_concat_map)
   then show ?thesis using Unifl eq by auto
 next
-  case (Hashl M A t)
-  then show ?thesis using Hashl by simp
-next
-  case (Tuplel M A t1 t2)
-  then show ?thesis using Tuplel by simp
-next
-  case (Symmetricl M A t1 t2)
-  then show ?thesis using Symmetricl by simp
-next
-  case (Publicl M A t1 t2)
-  then show ?thesis using Publicl by simp
-next
-  case (Signaturel M A t)
-  then show ?thesis using Signaturel by simp
-next
   case (Projl M1 u v M2 A t)
-  thm Projl
   let ?t' = "\<langle>u, v\<rangle>" (*The rest of the proofs will be identical, just with a new ?t' and using their corresponding rule to Projl *)
   let ?M = "(M1 @ ?t' # M2)"
   let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
@@ -286,7 +266,6 @@ next
   then show ?thesis using Projl by simp
 next
   case (Sdecl M1 u k M2 A t)
-  thm Sdecl
   let ?t' = "\<lbrace>u\<rbrace>k"
   let ?M = "(M1 @ ?t' # M2)"
   let ?f = "(\<lambda>(M1, t', M2). map (\<lambda>(x, y). (x, y)) (exec_analysis_rule M1 t' M2 A t))"
@@ -315,7 +294,7 @@ next
   then have "(cs, \<sigma>) \<in> set (?f (M1,  ?t', M2))" by simp
   then have "(cs, \<sigma>) \<in> set (concat (map ?f (splits ?M)))" using \<open>(M1, ?t', M2) \<in> set (splits ?M)\<close> by (rule in_set_concat_map)
   then show ?thesis using Ksub by simp
-qed
+qed simp_all
 
 lemma exec_rer_complete:
   assumes "cs \<leadsto>[\<sigma>] cs'"
