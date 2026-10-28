@@ -25,11 +25,11 @@ datatype symbol
 
 fun arity :: "symbol \<Rightarrow> nat" where
   "arity (Cst _) = 0"
-| "arity Hsh = 1"
-| "arity Tup = 2"
-| "arity Sym = 2"
-| "arity Pub = 2"
-| "arity Sig = 2"
+| "arity Hsh = Suc 0"
+| "arity Tup = Suc (Suc 0)"
+| "arity Sym = Suc (Suc 0)"
+| "arity Pub = Suc (Suc 0)"
+| "arity Sig = Suc (Suc 0)"
 
 text \<open>(c)\<close>
 type_synonym subst_msg = "string \<Rightarrow> msg"
@@ -82,36 +82,36 @@ next
     then show ?thesis using Fun.prems by auto
   next
     case Hsh
-    from Fun.prems obtain t1 where "ts = [t1]"
-      by (metis Hsh One_nat_def arity.simps(2) length_0_conv length_Suc_conv wf_term.simps(2))
+    then obtain t1 where "ts = [t1]" using Fun.prems by (auto simp: length_Suc_conv)
     then show ?thesis using Fun.IH Fun.prems Hsh by auto
   next
     case Tup
-    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
-      by (metis Tup arity.simps(3,5) embed.simps(6) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then obtain t1 and t2 where "ts = [t1, t2]" using Fun.prems by (auto simp: length_Suc_conv)
     then show ?thesis using Fun.IH Fun.prems Tup by auto
   next
     case Sym
-    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
-      by (metis Sym embed.simps(5) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then obtain t1 and t2 where "ts = [t1, t2]" using Fun.prems by (auto simp: length_Suc_conv)
     then show ?thesis using Fun.IH Fun.prems Sym by auto
   next
     case Pub
-    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
-      by (metis Pub embed.simps(6) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then obtain t1 and t2 where "ts = [t1, t2]" using Fun.prems by (auto simp: length_Suc_conv)
     then show ?thesis using Fun.IH Fun.prems Pub by auto
   next
     case Sig
-    from Fun.prems obtain t1 and t2 where "ts = [t1, t2]"
-      by (metis Sig embed.simps(7) length_0_conv length_Suc_conv wf_term.simps(2) wf_term_embed)
+    then obtain t1 and t2 where "ts = [t1, t2]" using Fun.prems by (auto simp: length_Suc_conv)
     then show ?thesis using Fun.IH Fun.prems Sig by auto
   qed
 qed
 
 lemma wf_subst_embed [simp]: "wf_subst arity (embed \<circ> \<sigma>)"
   by (simp add: wf_subst_def)
+
 lemma msg_of_term_inject: "\<lbrakk>wf_term arity t1 ; wf_term arity t2 \<rbrakk> \<Longrightarrow> msg_of_term t1 = msg_of_term t2 \<longleftrightarrow> t1 = t2"
-  using embed_msg_of_term by fastforce
+proof -
+  assume "wf_term arity t1" "wf_term arity t2"
+  then have "t1 = embed (msg_of_term t1)" and "t2 = embed (msg_of_term t2)" using embed_msg_of_term by auto
+  then show ?thesis by auto
+qed
 
 lemma msg_of_term_embed_id[simp]: "msg_of_term \<circ> embed = id"
   by (rule ext) simp

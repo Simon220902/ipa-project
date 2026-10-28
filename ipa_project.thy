@@ -1060,8 +1060,9 @@ next
         case False
         then show ?thesis using z_dom_cases by auto
       qed
+      thm z_ran svran_def
       obtain y where y_dom: "y \<in> sdom \<sigma>" and z_y: "z \<in> fv (\<sigma> y)"
-        using z_ran svran_def by fast
+        using z_ran svran_def[of \<sigma>] by auto
       have z_ran': "z \<in> svran \<sigma>'"
       proof (cases "y = x")
         case True
@@ -1105,7 +1106,10 @@ lemma lemma3: "unify U = Some \<sigma> \<Longrightarrow>
                           sdom \<sigma> \<subseteq> fv_eqs U \<and>
                           svran \<sigma> \<subseteq> fv_eqs U \<and>
                           sdom \<sigma> \<inter> svran \<sigma> = {}"
-  using lemma3_i_ii_iii lemma3_iv by blast
+proof -
+  assume "unify U = Some \<sigma>"
+  show ?thesis using lemma3_i_ii_iii[OF \<open>unify U = Some \<sigma>\<close>] lemma3_iv[OF \<open>unify U = Some \<sigma>\<close>] by auto
+qed
 
 text \<open>Assignment 4\<close>
 
@@ -1169,14 +1173,21 @@ qed
 lemma wf_eqs_zip:
   assumes "wf_term arity (Fun f1 ts1)" and "wf_term arity (Fun f2 ts2)"
   shows "wf_eqs arity (zip ts1 ts2)"
-  unfolding wf_eqs.simps
-proof (rule ballI)
-  fix e
-  assume assm: "e \<in> set (zip ts1 ts2)"
-  obtain e1 e2 where "e = (e1, e2)" by fastforce
-  have assm2: "(e1, e2) \<in> set (zip ts1 ts2)" using assm by (simp only: \<open>e = (e1, e2)\<close>)
-  show "wf_eq arity e" 
-    using set_zip_leftD[OF assm2] set_zip_rightD[OF assm2] \<open>e = (e1, e2)\<close> assms(1,2) by auto
+proof -
+  have "\<forall>e \<in> set (zip ts1 ts2). wf_eq arity e"
+  proof (rule ballI)
+    fix e
+    assume e_in: "e \<in> set (zip ts1 ts2)"
+    show "wf_eq arity e"
+    proof (cases e)
+      case (Pair e1 e2)
+      then have e: "(e1, e2) \<in> set (zip ts1 ts2)" using e_in by simp
+      have "wf_term arity e1" using set_zip_leftD[OF e] assms(1) by simp
+      moreover have "wf_term arity e2" using set_zip_rightD[OF e] assms(2) by simp
+      ultimately show ?thesis using Pair by simp
+    qed
+  qed
+  then show ?thesis by simp
 qed
 
 lemma wf_subst_unify:

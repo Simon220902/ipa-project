@@ -193,8 +193,11 @@ definition sol :: "constraints \<Rightarrow> subst set" where
 
 lemma lemma5: "sol (cs1@cs2) = sol(cs1) \<inter> sol(cs2)" using sol_def by auto
 
+lemma Var_sapply_id_constraint: "sapply_constraint Variable c = c"
+  by (cases c) (simp add: Var_sapply_id_msg map_idI)
+
 lemma Var_sapply_id_constraints: "sapply_constraints Variable cs = cs"
-  by (metis Var_sapply_id_msg map_idI sapply_constraint.elims sapply_constraints.simps)
+  by (simp add: Var_sapply_id_constraint map_idI)
 
 lemma sol_sapply_constraints_forwards: "\<sigma> \<in> sol cs \<Longrightarrow> Variable \<in> sol (sapply_constraints \<sigma> cs)"
 proof -
@@ -525,7 +528,7 @@ next
   then have fv_subset_constraint_simp :"fv_constraint (sapply_constraint \<sigma> c) \<subseteq> fv_constraint c" by auto
 
   have "sapply_constraints \<sigma> cs = [sapply_constraint (Variable(x := \<iota>)) (sapply_constraint (Variable(x := \<iota>)) ((\<lparr>u\<rparr>V x # M1 @ M2) | A \<Zrres> t))]" using Ksub by simp
-  also have "\<dots> = [sapply_constraint (Variable(x := \<iota>)) ((\<lparr>u\<rparr>V x # M1 @ M2) | A \<Zrres> t)]" using double_sapply_iota_constraint Ksub by fast
+  also have "\<dots> = [sapply_constraint (Variable(x := \<iota>)) ((\<lparr>u\<rparr>V x # M1 @ M2) | A \<Zrres> t)]" by (simp only: double_sapply_iota_constraint)
   finally have kill_double: "sapply_constraints \<sigma> cs = cs" using Ksub by simp
 
   have new_fact: "fv_constraints cs = fv_constraint (sapply_constraint \<sigma> c)" using kill_double Ksub by simp
@@ -540,7 +543,7 @@ lemma lemma11:
   using assms
 proof(cases rule: rer1.cases)
   case (Unifl t u M A)
-  then obtain x where "x \<in> sdom_msg \<sigma>" using assms(2) sdom_msg_simps by fastforce
+  obtain x where "x \<in> sdom_msg \<sigma>" using assms(2) sdom_msg_simps[of \<sigma>] by auto
   have "sdom_msg \<sigma> \<subseteq> fv_eqs_msg [(t, u)]" and 
        empty_intersect: "sdom_msg \<sigma> \<inter> svran_msg \<sigma> = {}" 
     using lemma3_msg[OF Unifl(5)] by auto

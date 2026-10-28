@@ -151,7 +151,9 @@ proof (relation "{(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}")
 next
   fix cs x cs'' \<sigma>
   assume "\<not> is_simple cs" "x \<in> set (exec_rer cs)" "(cs'', \<sigma>) = x" (* the fact that it isn't simple is not necessary *)
-  then show "(cs'', cs) \<in> {(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}" using exec_rer_sound by fast
+  then have "(cs'', \<sigma>) \<in> set (exec_rer cs)" by simp
+  then have "cs \<leadsto>[\<sigma>] cs''" by (rule exec_rer_sound)
+  then show "(cs'', cs) \<in> {(cs', cs). \<exists>\<sigma>. cs \<leadsto>[\<sigma>] cs'}" by auto
 qed
 
 text\<open>(c)\<close>
