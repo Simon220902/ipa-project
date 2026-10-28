@@ -1,6 +1,8 @@
 theory Term
   imports Main ipa_project
 begin
+(* by Simon Lykke Andersen {sxd682} & Rasmus Kiel {zch403} *)
+
 text \<open>Assignment 5\<close>
 text \<open>(a)\<close>
 datatype msg

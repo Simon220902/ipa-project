@@ -1,6 +1,7 @@
 theory ipa_project
 imports Main
 begin
+(* by Simon Lykke Andersen {sxd682} & Rasmus Kiel {zch403} *)
 
 text \<open>Assignment 1\<close>
 
@@ -32,7 +33,6 @@ lemma sapply_cong:
   using assms
 proof(induction t)
   case (Var x)
-  thm Var.prems
   have "x \<in> fv (Var x)" by simp
   then have "\<sigma> x = \<tau> x" using Var.prems by simp
   
@@ -42,11 +42,6 @@ proof(induction t)
   finally show ?case by assumption
 next
   case (Fun f ts)
-  thm map_cong
-  thm map_cong[OF refl]
-  thm list.map_cong0
-  thm Fun.IH
-  thm Fun.prems
   have maps_sapply_equal: "map (sapply \<sigma>) ts = map (sapply \<tau>) ts"
   proof(rule map_cong[OF refl])
     fix t
@@ -73,7 +68,6 @@ proof -
 qed
 
 lemma sapply_scomp_distrib: "(\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t = \<sigma> \<cdot> (\<tau> \<cdot> t)"
-(*  by (induction t) simp_all*)
 proof(induction t)
   case (Var x)
   have "(\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> (Var x) = (\<sigma> \<circ>\<^sub>S \<tau>) x" by (simp only: sapply.simps(1))
@@ -82,14 +76,13 @@ proof(induction t)
   finally show ?case.
 next
   case (Fun f ts)
-  thm map_cong
   have maps_sapply_equal: "map ((\<cdot>) (\<sigma> \<circ>\<^sub>S \<tau>)) ts = map (((\<cdot>) \<sigma>) \<circ> ((\<cdot>) \<tau>)) ts"
   proof(rule map_cong[OF refl])
     fix t
-    assume t_in_ts: "t \<in> set ts"
-    from t_in_ts have "\<sigma> \<circ>\<^sub>S \<tau> \<cdot> t = \<sigma> \<cdot> \<tau> \<cdot> t" by (rule Fun.IH)
+    assume "t \<in> set ts"
+    then have "\<sigma> \<circ>\<^sub>S \<tau> \<cdot> t = \<sigma> \<cdot> \<tau> \<cdot> t" by (rule Fun.IH)
     also have "\<dots> = ((\<cdot>) \<sigma> \<circ> (\<cdot>) \<tau>) t" by simp
-    finally show "\<sigma> \<circ>\<^sub>S \<tau> \<cdot> t = ((\<cdot>) \<sigma> \<circ> (\<cdot>) \<tau>) t" by assumption
+    finally show "\<sigma> \<circ>\<^sub>S \<tau> \<cdot> t = ((\<cdot>) \<sigma> \<circ> (\<cdot>) \<tau>) t".
   qed
   have "(\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> (Fun f ts) = Fun f (map ((\<cdot>) (\<sigma> \<circ>\<^sub>S \<tau>)) ts)" by (simp only: sapply.simps(2))
   also have "\<dots> = Fun f (map (((\<cdot>) \<sigma>) \<circ> ((\<cdot>) \<tau>)) ts)" by (simp only: maps_sapply_equal)
@@ -124,10 +117,9 @@ next
   have map_sapply_var_id: "map ((\<cdot>) Var) ts = ts"
   proof(rule map_idI)
     fix t
-    assume t_in_ts: "t \<in> set ts"
-    from t_in_ts show "Var \<cdot> t = t" by (rule Fun.IH)
+    assume "t \<in> set ts"
+    then show "Var \<cdot> t = t" by (rule Fun.IH)
   qed
-
   have "Var \<cdot> (Fun f ts) = Fun f (map ((\<cdot>) Var) ts)" by (simp only: sapply.simps(2))
   also have "\<dots> = Fun f ts" by (simp only: map_sapply_var_id)
   finally show ?case.
@@ -138,7 +130,7 @@ lemma Var_scomp[simp]: "Var \<circ>\<^sub>S \<sigma> = \<sigma>"
 proof -
   have "Var \<circ>\<^sub>S \<sigma> = (\<lambda> x. Var \<cdot> (\<sigma> x))" by (simp only: scomp.simps)
   also have "\<dots> = (\<lambda> x. \<sigma> x)" by (simp only: Var_sapply_id)
-  finally show ?thesis .
+  finally show ?thesis.
 qed
 
 text \<open>(d)\<close>
@@ -149,10 +141,10 @@ definition svran :: "('f,'v) subst \<Rightarrow> 'v set" where
   "svran \<sigma> = (\<Union>x \<in> sdom \<sigma>. fv (\<sigma> x))"
 
 lemma sdom_Var[simp]: "sdom Var = {}"
-by (simp add: sdom_def)
+  by (simp add: sdom_def)
 
 lemma svran_Var[simp]: "svran Var = {}"
-by (simp add: svran_def)
+  by (simp add: svran_def)
 
 lemma sdom_single_non_trivial [simp]:
   assumes "t \<noteq> Var x"
@@ -174,10 +166,10 @@ proof -
   finally show ?thesis .
 qed
 
-lemma fv_sapply_sdom_svran: "x \<in> fv (\<sigma> \<cdot> t) \<Longrightarrow> x \<in> (fv t - sdom \<sigma>) \<union> svran \<sigma>"
+lemma fv_sapply_sdom_svran: "x \<in> fv (\<sigma> \<cdot> t) \<Longrightarrow> x \<in> (fv t - sdom \<sigma>) \<union> svran \<sigma>" (* lemma 1 *)
 proof (induction t)
   case (Var x')
-  then show ?case (*by (cases "x' \<in> sdom \<sigma>") (auto simp: sdom_def svran_def)*)
+  then show ?case
   proof (cases "x' \<in> sdom \<sigma>")
     case True
     have "x \<in> fv (\<sigma> x')" 
@@ -254,7 +246,7 @@ proof (rule subsetI)
   assume "y \<in> svran (\<sigma> \<circ>\<^sub>S \<tau>)"
   have "y \<in> (\<Union>x \<in> sdom (\<sigma> \<circ>\<^sub>S \<tau>). fv ((\<sigma> \<circ>\<^sub>S \<tau>) x))" 
     using \<open>y \<in> svran (\<sigma> \<circ>\<^sub>S \<tau>)\<close> by (simp add: svran_def)
-  then show "y \<in> svran \<sigma>\<union> svran \<tau>"
+  then show "y \<in> svran \<sigma> \<union> svran \<tau>"
   proof (rule UN_E)
     fix x
     assume x_dom: "x \<in> sdom (\<sigma> \<circ>\<^sub>S \<tau>)"
@@ -326,7 +318,6 @@ qed
 lemma sapply_eq_scomp_distrib: "sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) e = sapply_eq \<sigma> (sapply_eq \<tau> e)"
 proof(cases e)
   case (Pair t1 t2)
-  thm Pair
   have "sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) e = ((\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t1,  (\<sigma> \<circ>\<^sub>S \<tau>) \<cdot> t2)" by (simp add: Pair)
   also have "\<dots> = (\<sigma> \<cdot> (\<tau> \<cdot> t1),  \<sigma> \<cdot> (\<tau> \<cdot> t2))"  by (simp only: sapply_scomp_distrib)
   also have "\<dots> = sapply_eq \<sigma> (\<tau> \<cdot> t1, \<tau> \<cdot> t2)" by simp
@@ -363,7 +354,6 @@ lemma unifies_sapply_eq:
   "unifies \<sigma> (sapply_eq \<tau> eq) \<longleftrightarrow> unifies (\<sigma> \<circ>\<^sub>S \<tau>) eq"
 proof(cases eq)
   case (Pair t1 t2)
-  thm Pair
   have "unifies \<sigma> (sapply_eq \<tau> eq) \<longleftrightarrow> (\<sigma> \<cdot> (fst (sapply_eq \<tau> eq)) =  \<sigma> \<cdot> (snd (sapply_eq \<tau> eq)))" by (simp only: unifies_def)
   also have "\<dots> \<longleftrightarrow>  (fst (sapply_eq \<sigma> (sapply_eq \<tau> eq)) =  snd (sapply_eq \<sigma> (sapply_eq \<tau> eq)))"  by (simp add: Pair)
   also have "\<dots> \<longleftrightarrow> (fst (sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) eq) = snd (sapply_eq (\<sigma> \<circ>\<^sub>S \<tau>) eq))" by (simp only: sapply_eq_scomp_distrib) 
@@ -423,7 +413,7 @@ definition \<chi>\<^sub>1 :: "('f,'v) equations \<Rightarrow> nat" where
   "\<chi>\<^sub>1 U = card (fv_eqs U)"
 
 fun size_term :: "('f, 'v) term \<Rightarrow> nat" where
-  "size_term (Var _) = 0" (* We got this from Exercises 3 *)
+  "size_term (Var _) = 0"
 | "size_term (Fun _ ts) = 1 + sum_list (map size_term ts)"
 
 (* Size of LHS of equations *)
@@ -439,10 +429,7 @@ lemma fv_finite[simp]: "finite (fv t)"
   by (induction t) simp_all
 
 lemma fv_eq_finite[simp]: "finite (fv_eq eq)"
-proof(cases eq)
-  case (Pair t1 t2)
-  then show ?thesis by simp
-qed
+  by (cases eq) simp
 
 lemma fv_eqs_finite[simp]: "finite (fv_eqs eqs)"
   by simp
@@ -495,7 +482,7 @@ next
   (* Unify: \<chi>\<^sub>1: < *)
   fix x t U'
   assume "x \<notin> fv t"
-  have subset: "fv_eqs (sapply_eqs (Var(x := t)) U') \<subset> fv_eqs ((Var x, t) # U')"
+  have "fv_eqs (sapply_eqs (Var(x := t)) U') \<subset> fv_eqs ((Var x, t) # U')"
   proof -
     have "fv_eqs (sapply_eqs (Var(x := t)) U') \<subseteq> (fv_eqs U' - {x}) \<union> fv t"
       using \<open>x \<notin> fv t\<close> by (rule fv_eqs_sapply_single)
@@ -503,8 +490,8 @@ next
       using \<open>x \<notin> fv t\<close> by auto
     finally show ?thesis .
   qed
-  then have "card (fv_eqs (sapply_eqs (Var(x := t)) U')) < card (fv_eqs ((Var x, t) # U'))"
-    by (simp add: psubset_card_mono)
+  then have "\<chi>\<^sub>1 (sapply_eqs (Var(x := t)) U') < \<chi>\<^sub>1 ((Var x, t) # U')"
+    by (simp add: \<chi>\<^sub>1_def psubset_card_mono)
   then show "(sapply_eqs (Var(x := t)) U', (Var x, t) # U') \<in> measures [\<chi>\<^sub>1, \<chi>\<^sub>2, \<chi>\<^sub>3]" 
     by (simp add: \<chi>\<^sub>1_def)
 next
@@ -685,7 +672,6 @@ next
     then show ?thesis using \<open>unify ((Fun f1 ts1, Fun f2 ts2) # U') = Some \<sigma>\<close> by simp
   qed
 qed
-
 
 text \<open>(ii)\<close>
 lemma ii:  "unify eqs = Some \<sigma> \<Longrightarrow> unifiess \<tau> eqs \<Longrightarrow> \<exists>\<rho>. \<tau> = \<rho> \<circ>\<^sub>S \<sigma>"
@@ -956,7 +942,7 @@ next
     also have "\<dots> = sdom \<sigma>' \<union> {x}" by (simp only: sdom_single_non_trivial[OF t_not_x])
     also have "\<dots> \<subseteq> fv t \<union> fv_eqs U' \<union> {x}" using eq_2 by auto
     finally have  new_ii: "sdom \<sigma> \<subseteq> fv_eqs ?U" by (simp only: usefullFact)
-    
+
     have "svran \<sigma> = svran (\<sigma>' \<circ>\<^sub>S Var(x := t))" by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
     also have "\<dots>  \<subseteq> svran \<sigma>' \<union> svran (Var(x := t))" by (rule svran_scomp)
     also have "\<dots> = svran \<sigma>' \<union> fv t" by (simp only: svran_single_non_trivial[OF t_not_x])
@@ -1034,7 +1020,7 @@ next
   show ?case 
   proof (cases "x \<notin> fv t")
     case x_not_in_fv_t: True
-    have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) = Some \<sigma>" using x_not_in_fv_t "2.prems" by simp
+    have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) = Some \<sigma>" using x_not_in_fv_t 2(3) by simp
     from scomp_lifted_some[OF this] obtain \<sigma>' where \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close> and \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by auto
     have IH: "sdom \<sigma>' \<inter> svran \<sigma>' = {}" by (rule 2(1)[OF x_not_in_fv_t  \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>])
     have t_neq_x: "Var x \<noteq> t" using x_not_in_fv_t by auto
@@ -1162,9 +1148,23 @@ lemma wf_subst_single:
   "wf_term arity t \<Longrightarrow> wf_subst arity (Var(x := t))"
   by (simp add: wf_subst_def)
 
+lemma wf_eq_sapply_eq:
+  "\<lbrakk>wf_eq arity a; wf_subst arity \<sigma> \<rbrakk> \<Longrightarrow> wf_eq arity (sapply_eq \<sigma> a)"
+  by (cases a) (simp add: wf_term_sapply)
+
 lemma wf_eqs_sapply_eqs:
   "\<lbrakk> wf_eqs arity U; wf_subst arity \<sigma> \<rbrakk> \<Longrightarrow> wf_eqs arity (sapply_eqs \<sigma> U)"
-  using wf_term_sapply by fastforce
+proof(induction U arbitrary: \<sigma>)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a U)
+  have "wf_eq arity a" using \<open>wf_eqs arity (a # U)\<close> by simp
+  then have "wf_eq arity (sapply_eq \<sigma> a)" using \<open>wf_subst arity \<sigma>\<close> by (rule wf_eq_sapply_eq)
+  have "wf_eqs arity U" using \<open>wf_eqs arity (a # U)\<close> by simp
+  then have "wf_eqs arity (sapply_eqs \<sigma> U)" using Cons(3) by (rule Cons(1))
+  then show ?case using \<open>wf_eq arity (sapply_eq \<sigma> a)\<close> by simp
+qed
 
 lemma wf_eqs_zip:
   assumes "wf_term arity (Fun f1 ts1)" and "wf_term arity (Fun f2 ts2)"
@@ -1191,12 +1191,12 @@ next
     case x_not_in_fv_t: True
     have "unify (sapply_eqs (Var(x := t)) U') \<circ>\<^sub>S\<^sup>\<bottom> Var(x := t) = Some \<sigma>" using 2 x_not_in_fv_t by simp
     from scomp_lifted_some[OF this] obtain \<sigma>' where \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close> and \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close> by auto
-    have wf_t: "wf_term arity t" using "2.prems"(2) by simp
-    have wf_U': "wf_eqs arity U'" using "2.prems"(2) by simp
+    have wf_t: "wf_term arity t" using 2(4) by simp
+    have wf_U': "wf_eqs arity U'" using 2(4) by simp
     have wf_single: "wf_subst arity (Var(x := t))" by (rule wf_subst_single[OF wf_t])
     have "wf_eqs arity (sapply_eqs (Var(x := t)) U')" by (rule wf_eqs_sapply_eqs[OF wf_U' wf_single])
     then have "wf_subst arity \<sigma>'"
-      by (rule "2.IH"(1)[OF x_not_in_fv_t \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>])
+      by (rule 2(1)[OF x_not_in_fv_t \<open>unify (sapply_eqs (Var(x := t)) U') = Some \<sigma>'\<close>])
     then have "wf_subst arity (\<sigma>' \<circ>\<^sub>S Var(x := t))" using wf_single by (rule wf_subst_scomp)
     then show ?thesis by (simp only: \<open>\<sigma> = \<sigma>' \<circ>\<^sub>S Var(x := t)\<close>)
   next
@@ -1204,7 +1204,7 @@ next
     show ?thesis
     proof (cases "Var x = t")
       case True
-      show ?thesis using "2.IH"(2) "2.prems"(1,2) True by auto
+      then show ?thesis using 2 by auto
     next
       case False
       then show ?thesis using 2(3) x_in_fv_t by auto

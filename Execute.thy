@@ -1,6 +1,7 @@
 theory Execute
   imports Main Term Deduction
 begin
+(* by Simon Lykke Andersen {sxd682} & Rasmus Kiel {zch403} *)
 
 text\<open>Assignment 9\<close>
 text\<open>(a)\<close>

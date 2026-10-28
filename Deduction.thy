@@ -1,6 +1,8 @@
 theory Deduction
   imports Main Term
 begin
+(* by Simon Lykke Andersen {sxd682} & Rasmus Kiel {zch403} *)
+
 abbreviation \<iota> :: msg where \<open>\<iota> \<equiv> Constant ''i''\<close>
 
 type_synonym subst = subst_msg
