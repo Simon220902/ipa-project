@@ -69,7 +69,6 @@ proof(cases c)
   then show ?thesis using exec_analysis_rule_sound[OF step] Constraint by simp
 qed
 
-
 lemma exec_rer1_sound:
   assumes "(cs, \<sigma>) \<in> set (exec_rer1 c)"
   shows "c \<leadsto>\<^sub>1[\<sigma>] cs"
@@ -139,7 +138,6 @@ next
   qed
 qed
 
-
 function search :: "constraints \<Rightarrow> (constraints \<times> subst) option" where
   "search cs = (if is_simple cs then Some (cs, Variable)
                 else (find_map (\<lambda>(cs'', \<sigma>). map_option (\<lambda>(cs', \<tau>). (cs', scomp_msg \<tau> \<sigma>)) (search cs'')))
@@ -201,6 +199,16 @@ value "let ktp = [ktp1_c,ktp2_c,ktp3_c,ktp4_c] in final_\<sigma> ktp"
 value "let nspk = [nspk1_c,nspk2_c,nspk3_c,nspk4_c,nspk5_c] in final_\<sigma> nspk"
 
 text\<open>Assignment 10\<close>
+(* Constraint Reduction Relation:
+    (Theorem 4 (Soundness)) red cs \<subseteq> sol cs
+    (Theorem 6 (Completeness)) sol cs \<subseteq> red cs [NOT PROVEN!]
+*)
+(* Why is it not phrased as:*)
+(* lemma exec_soundness: "search cs = Some (cs', \<sigma>) \<Longrightarrow> \<sigma> \<in> red cs" *)
+thm red_def
+(* No substitution \<tau> \<in> sol cs' for cs' = [[] | [] \<Zrres> V x] *)
+(* Missing assumption about non-empty initial intruder knowledge *)
+
 text\<open>(a)\<close>
 lemma exec_soundness: "search cs = Some (cs', \<sigma>) \<Longrightarrow> cs \<leadsto>*[\<sigma>] cs' \<and> is_simple cs'"
 proof(induction cs arbitrary: cs' \<sigma> rule: search.induct)
